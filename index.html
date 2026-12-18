@@ -53,7 +53,7 @@
             <label class="wide">Nom du bien <input id="titre" type="text" placeholder="Ex. Appartement centre-ville"></label>
             <label>Ville <input id="ville" type="text" placeholder="Ex. Lyon"></label>
             <label>Surface (m²) <input id="surface" type="text" inputmode="decimal" placeholder="Ex. 65"></label>
-            <label class="wide">Prix affiché (€) <input id="prix" type="text" inputmode="decimal" placeholder="Ex. 200000" required></label>
+            <label class="wide">Prix affiché (€) <input id="prix" type="text" inputmode="decimal" placeholder="Ex. 200000" required><input id="prix-slider" type="range" min="0" max="1000000" step="1000" value="0" aria-label="Ajuster le prix affiché"></label>
           </div>
         </section>
         <section class="card">
@@ -65,6 +65,22 @@
           </div>
           <p class="scenario-hint">Chaque scénario possède ses propres hypothèses. Les autres ne sont pas modifiés.</p>
           <div id="scenario-fields"></div>
+          <div class="target-panel">
+            <h3>Votre objectif de rendement</h3>
+            <p class="scenario-hint">Calculé pour le scénario sélectionné, sans évaluation du marché.</p>
+            <div class="field-grid">
+              <label>Rendement cible (%) <input id="target-value" type="text" inputmode="decimal"></label>
+              <label>Type de rendement <select id="target-type"><option value="brut">Brut</option><option value="net">Net avant impôts</option></select></label>
+            </div>
+            <input id="target-slider" type="range" min="0.5" max="20" step="0.1" aria-label="Ajuster le rendement cible">
+            <div id="target-result" aria-live="polite"></div>
+            <button type="button" class="secondary" id="apply-target" hidden>Appliquer au scénario</button>
+            <div id="negotiation-message" class="negotiation-message" hidden>
+              <h4>Proposition de message au vendeur</h4>
+              <p id="message-text"></p>
+              <p class="help">Texte généré localement à partir de vos hypothèses, sans IA ni données de marché. À vérifier et adapter avant tout envoi.</p>
+            </div>
+          </div>
         </section>
       </div>
       <div class="right-column">

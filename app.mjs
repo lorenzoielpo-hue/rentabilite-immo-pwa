@@ -1,4 +1,4 @@
-import { creerDossier, calculer } from "./calculs.mjs";
+import { creerDossier, calculer, calculerObjectif } from "./calculs.mjs";
 import { analyserHTML, analyserTexte } from "./annonce.mjs";
 
 const key = "immoclair-dossier-v1";
@@ -10,6 +10,18 @@ const sections = [
   ["Charges annuelles non récupérables", [["taxe", "Taxe foncière (€)"], ["copro", "Copropriété (€)"], ["autres", "Autres charges et entretien (€)"]]]
 ];
 const scenarioKeys = sections.flatMap(([, fields]) => fields.map(([field]) => field));
+const sliderConfig = {
+  negociation: { max: 99.9, step: 0.1, fixed: true },
+  frais: { max: 20, step: 0.1, limit: 100 },
+  travaux: { max: 100000, step: 1000, limit: 1e12 },
+  chambres: { max: 10, step: 1, limit: 100, min: 1 },
+  loyer: { max: 5000, step: 50, limit: 1e12 },
+  vacance: { max: 100, step: 1, fixed: true },
+  apport: { max: 200000, step: 1000, limit: 1e12 },
+  duree: { max: 50, step: 1, fixed: true, min: 1 },
+  taux: { max: 15, step: 0.1, limit: 100 },
+  assurance: { max: 5, step: 0.1, limit: 100 }
+};
 const errorBox = document.querySelector("#storage-error");
 let saveAllowed = true;
 let dossier = creerDossier();
@@ -25,7 +37,9 @@ function validateSaved(data) {
   return data && typeof data === "object" &&
     propertyKeys.every(field => typeof data[field] === "string") &&
     Array.isArray(data.scenarios) && data.scenarios.length === 3 &&
-    data.scenarios.every(s => s && typeof s.nom === "string" && scenarioKeys.every(field => typeof s[field] === "string"));
+    data.scenarios.every(s => s && typeof s.nom === "string" && scenarioKeys.every(field => typeof s[field] === "string") &&
+      (s.rendementCible === undefined || typeof s.rendementCible === "string") &&
+      (s.typeCible === undefined || ["brut", "net"].includes(s.typeCible)));
 }
 
 try {
@@ -34,6 +48,10 @@ try {
     const saved = JSON.parse(stored);
     if (!validateSaved(saved)) throw new Error("format de données inconnu");
     dossier = saved;
+    for (const scenario of dossier.scenarios) {
+      scenario.rendementCible ??= "8";
+      scenario.typeCible ??= "brut";
+    }
   }
 } catch (error) {
   saveAllowed = false;
@@ -57,9 +75,31 @@ for (const field of propertyKeys) {
   input.addEventListener("input", () => {
     dossier[field] = input.value;
     save();
-    if (field === "prix") renderResults();
+    if (field === "prix") {
+      updateSlider(document.getElementById("prix-slider"), input.value, { max: 1000000, step: 1000, limit: 1e12 });
+      renderResults();
+      renderTarget();
+    }
   });
 }
+
+function updateSlider(slider, text, config) {
+  const parsed = Number(String(text).trim().replace(",", "."));
+  const value = Number.isFinite(parsed) ? parsed : 0;
+  const max = config.fixed ? config.max : Math.min(config.limit, Math.max(config.max, Math.ceil(value / config.step) * config.step));
+  slider.min = String(config.min ?? 0);
+  slider.max = String(max);
+  slider.step = String(config.step);
+  slider.value = String(Math.max(config.min ?? 0, Math.min(max, value)));
+}
+
+const priceSlider = document.getElementById("prix-slider");
+const priceConfig = { max: 1000000, step: 1000, limit: 1e12 };
+updateSlider(priceSlider, dossier.prix, priceConfig);
+priceSlider.addEventListener("input", () => {
+  document.getElementById("prix").value = priceSlider.value;
+  document.getElementById("prix").dispatchEvent(new Event("input", { bubbles: true }));
+});
 
 function renderFields() {
   const container = document.getElementById("scenario-fields");
@@ -78,17 +118,38 @@ function renderFields() {
       input.inputMode = ["chambres", "duree"].includes(field) ? "numeric" : "decimal";
       input.value = dossier.scenarios[activeScenario][field];
       input.dataset.field = field;
+      const config = sliderConfig[field];
+      let slider;
+      if (config) {
+        slider = document.createElement("input");
+        slider.type = "range";
+        slider.dataset.slider = field;
+        slider.setAttribute("aria-label", `Ajuster : ${text}`);
+        updateSlider(slider, input.value, config);
+        slider.addEventListener("input", () => {
+          input.value = slider.value;
+          input.dispatchEvent(new Event("input", { bubbles: true }));
+        });
+      }
       input.addEventListener("input", () => {
         dossier.scenarios[activeScenario][field] = input.value;
+        if (slider) updateSlider(slider, input.value, config);
         save();
         renderResults();
+        renderTarget();
       });
       label.append(input);
+      if (slider) label.append(slider);
       grid.append(label);
     }
     fieldset.append(legend, grid);
     container.append(fieldset);
   }
+  const scenario = dossier.scenarios[activeScenario];
+  document.getElementById("target-value").value = scenario.rendementCible;
+  document.getElementById("target-type").value = scenario.typeCible;
+  updateSlider(document.getElementById("target-slider"), scenario.rendementCible, { min: 0.5, max: 20, step: 0.1, limit: 100 });
+  renderTarget();
 }
 
 for (const tab of document.querySelectorAll("[data-scenario]")) {
@@ -103,6 +164,7 @@ for (const tab of document.querySelectorAll("[data-scenario]")) {
 
 const money = value => new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(value);
 const percent = value => `${new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value)} %`;
+const percentPrecise = value => `${new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 8 }).format(value)} %`;
 function element(tag, className, text) {
   const result = document.createElement(tag);
   if (className) result.className = className;
@@ -157,6 +219,69 @@ function renderResults() {
   });
 }
 
+function renderTarget() {
+  const scenario = dossier.scenarios[activeScenario];
+  const result = calculerObjectif(dossier, scenario);
+  const output = document.getElementById("target-result");
+  const button = document.getElementById("apply-target");
+  const message = document.getElementById("negotiation-message");
+  output.replaceChildren();
+  button.hidden = true;
+  message.hidden = true;
+  if (result.erreur) {
+    output.append(element("p", "target-warning", result.erreur));
+    return;
+  }
+  const list = element("dl", "target-details");
+  detail(list, "Prix maximum théorique", money(Math.floor(result.prixMaximum)));
+  detail(list, "Prix à viser (au plus le prix affiché)", money(result.prixOffre));
+  detail(list, "Négociation à appliquer", percentPrecise(result.tauxNegociation));
+  output.append(list);
+  output.append(element("p", "help", result.cibleDejaAtteinte ?
+    "L’objectif est déjà atteint au prix affiché avec ces hypothèses." :
+    "Prix calculé à partir de vos hypothèses, sans garantie d’acceptation par le vendeur."));
+  if (result.apportTropEleve) {
+    output.append(element("p", "target-warning", "L’apport dépasse le coût total à ce prix. Réduisez-le avant d’appliquer la négociation."));
+  } else {
+    button.hidden = false;
+  }
+  if (!result.cibleDejaAtteinte) {
+    const works = Number(scenario.travaux.replace(",", "."));
+    const budget = works > 0 ? `, y compris les travaux et l’ameublement que j’estime à ${money(works)}` : "";
+    document.getElementById("message-text").textContent =
+      `Bonjour, après étude de mon budget prévisionnel${budget}, je souhaiterais vous proposer ${money(result.prixOffre)} pour ce bien. Cette proposition reste à discuter et sous réserve de vérification des informations. Qu’en pensez-vous ?`;
+    message.hidden = false;
+  }
+}
+
+const targetValue = document.getElementById("target-value");
+const targetSlider = document.getElementById("target-slider");
+const targetType = document.getElementById("target-type");
+targetValue.addEventListener("input", () => {
+  dossier.scenarios[activeScenario].rendementCible = targetValue.value;
+  updateSlider(targetSlider, targetValue.value, { min: 0.5, max: 20, step: 0.1, limit: 100 });
+  save();
+  renderTarget();
+});
+targetSlider.addEventListener("input", () => {
+  targetValue.value = targetSlider.value;
+  targetValue.dispatchEvent(new Event("input", { bubbles: true }));
+});
+targetType.addEventListener("change", () => {
+  dossier.scenarios[activeScenario].typeCible = targetType.value;
+  save();
+  renderTarget();
+});
+document.getElementById("apply-target").addEventListener("click", () => {
+  const scenario = dossier.scenarios[activeScenario];
+  const result = calculerObjectif(dossier, scenario);
+  if (result.erreur || result.apportTropEleve) return;
+  scenario.negociation = String(result.tauxNegociation);
+  save();
+  renderFields();
+  renderResults();
+});
+
 function proposeImport(data, warning = "") {
   const labels = { titre: "Titre", ville: "Ville", surface: "Surface (m²)", prix: "Prix (€)" };
   const fields = Object.keys(labels).filter(field => data[field] !== null && data[field] !== undefined && data[field] !== "");
@@ -186,6 +311,8 @@ document.getElementById("apply-import").addEventListener("click", () => {
   document.getElementById("import-message").textContent = "Données appliquées. Vérifiez et complétez les champs.";
   save();
   renderResults();
+  updateSlider(priceSlider, dossier.prix, priceConfig);
+  renderTarget();
 });
 document.getElementById("cancel-import").addEventListener("click", () => {
   preview = null;

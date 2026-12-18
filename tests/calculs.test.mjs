@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { creerDossier, calculer } from "../calculs.mjs";
+import { creerDossier, calculer, calculerObjectif } from "../calculs.mjs";
 import { analyserTexte } from "../annonce.mjs";
 
 function close(actual, expected) {
@@ -66,4 +66,69 @@ test("refuse les prix et surfaces ambigus", () => {
   assert.equal(result.surface, null);
   assert.equal(result.prixAmbigu, true);
   assert.equal(result.surfaceAmbigue, true);
+});
+
+test("calcule et applique une négociation atteignant le rendement brut visé", () => {
+  const dossier = creerDossier();
+  dossier.prix = "220000";
+  const scenario = Object.assign(dossier.scenarios[0], {
+    loyer: "1500", travaux: "10000", rendementCible: "8"
+  });
+  const objectif = calculerObjectif(dossier, scenario);
+  close(objectif.prixMaximum, 215000 / 1.08);
+  close(objectif.prixOffre, 199074);
+  assert.ok(objectif.tauxNegociation > 9);
+  scenario.negociation = String(objectif.tauxNegociation);
+  assert.ok(calculer(dossier, scenario).rendementBrut >= 8);
+});
+
+test("rendement net inclut vacance et charges et peut être déjà atteint", () => {
+  const dossier = creerDossier();
+  dossier.prix = "100000";
+  const scenario = Object.assign(dossier.scenarios[0], {
+    loyer: "1000", vacance: "10", taxe: "1200", copro: "600", autres: "0",
+    rendementCible: "6", typeCible: "net"
+  });
+  const objectif = calculerObjectif(dossier, scenario);
+  close(objectif.prixMaximum, 150000 / 1.08);
+  assert.equal(objectif.tauxNegociation, 0);
+  assert.equal(objectif.cibleDejaAtteinte, true);
+  assert.ok(calculer(dossier, scenario).rendementNet >= 6);
+});
+
+test("la négociation calculée atteint aussi le rendement net visé", () => {
+  const dossier = creerDossier();
+  dossier.prix = "200000";
+  const scenario = Object.assign(dossier.scenarios[0], {
+    chambres: "3", loyer: "500", vacance: "10", taxe: "1200",
+    copro: "1000", autres: "1000", rendementCible: "8", typeCible: "net"
+  });
+  const objectif = calculerObjectif(dossier, scenario);
+  close(objectif.prixMaximum, 162500 / 1.08);
+  scenario.negociation = String(objectif.tauxNegociation);
+  assert.ok(calculer(dossier, scenario).rendementNet >= 8);
+});
+
+test("signale cible impossible, cible invalide et apport incompatible", () => {
+  const dossier = creerDossier();
+  dossier.prix = "200000";
+  const scenario = Object.assign(dossier.scenarios[0], {
+    loyer: "500", rendementCible: "8", travaux: "100000"
+  });
+  assert.match(calculerObjectif(dossier, scenario).erreur, /inaccessible/);
+  scenario.rendementCible = "0";
+  assert.match(calculerObjectif(dossier, scenario).erreur, /cible/);
+  Object.assign(scenario, { rendementCible: "8", travaux: "0", apport: "150000" });
+  assert.equal(calculerObjectif(dossier, scenario).apportTropEleve, true);
+});
+
+test("ne recommande aucune négociation si le prix affiché fractionnaire atteint la cible", () => {
+  const dossier = creerDossier();
+  dossier.prix = "100.50";
+  const scenario = Object.assign(dossier.scenarios[0], {
+    loyer: "1", frais: "0", rendementCible: "11.94"
+  });
+  const objectif = calculerObjectif(dossier, scenario);
+  assert.equal(objectif.cibleDejaAtteinte, true);
+  assert.equal(objectif.tauxNegociation, 0);
 });

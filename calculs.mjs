@@ -2,11 +2,44 @@ export function creerDossier() {
   const scenario = (nom, negociation, vacance) => ({
     nom, negociation: String(negociation), vacance: String(vacance),
     chambres: "1", loyer: "0", travaux: "0", frais: "8", apport: "0",
-    duree: "20", taux: "3.5", assurance: "0.3", taxe: "0", copro: "0", autres: "0"
+    duree: "20", taux: "3.5", assurance: "0.3", taxe: "0", copro: "0", autres: "0",
+    rendementCible: "8", typeCible: "brut"
   });
   return {
     url: "", titre: "", ville: "", surface: "", prix: "",
     scenarios: [scenario("Prudent", 0, 10), scenario("Central", 5, 5), scenario("Optimiste", 10, 2)]
+  };
+}
+
+export function calculerObjectif(dossier, scenario) {
+  const resultat = calculer(dossier, scenario);
+  if (resultat.erreur) return { erreur: resultat.erreur };
+  const cible = nombre(scenario.rendementCible);
+  if (!Number.isFinite(cible) || cible <= 0 || cible > 100) {
+    return { erreur: "Le rendement cible doit être supérieur à 0 % et inférieur ou égal à 100 %." };
+  }
+  if (!["brut", "net"].includes(scenario.typeCible)) return { erreur: "Choisissez un type de rendement valide." };
+  const revenuBrut = nombre(scenario.loyer) * nombre(scenario.chambres) * 12;
+  const revenu = scenario.typeCible === "brut" ? revenuBrut :
+    revenuBrut * (1 - nombre(scenario.vacance) / 100) -
+      nombre(scenario.taxe) - nombre(scenario.copro) - nombre(scenario.autres);
+  if (revenu <= 0) return { erreur: "Le revenu annuel retenu doit être positif pour atteindre cet objectif." };
+  const budgetTotal = revenu / (cible / 100);
+  const prixMaximum = (budgetTotal - nombre(scenario.travaux)) / (1 + nombre(scenario.frais) / 100);
+  if (!Number.isFinite(prixMaximum)) return { erreur: "Le rendement cible est trop proche de zéro pour être calculé." };
+  if (prixMaximum < 1) {
+    return { erreur: "Objectif inaccessible avec ces loyers et travaux, même à un prix d’achat proche de zéro." };
+  }
+  const prixAnnonce = nombre(dossier.prix);
+  const prixOffre = prixMaximum >= prixAnnonce ? prixAnnonce : Math.floor(prixMaximum);
+  const tauxNegociation = prixOffre >= prixAnnonce ? 0 :
+    Math.ceil((1 - prixOffre / prixAnnonce) * 100 * 1e8) / 1e8;
+  if (tauxNegociation >= 100) return { erreur: "L’objectif exige un prix d’achat trop proche de zéro." };
+  const coutOffre = prixAnnonce * (1 - tauxNegociation / 100) * (1 + nombre(scenario.frais) / 100) + nombre(scenario.travaux);
+  return {
+    prixMaximum, prixOffre: prixAnnonce * (1 - tauxNegociation / 100),
+    tauxNegociation, cibleDejaAtteinte: prixMaximum >= prixAnnonce,
+    apportTropEleve: nombre(scenario.apport) > coutOffre
   };
 }
 

@@ -19,6 +19,8 @@ Les données sont enregistrées dans le stockage local du navigateur : pas de sy
 3. En cas d'échec, ouvrir l'annonce dans un autre onglet et copier son texte dans **Coller le texte d'une annonce**. Le détecteur cherche un prix et une surface uniques ; en cas d'ambiguïté, saisir la valeur manuellement. La lecture ou la saisie ne contourne pas les restrictions du site.
 4. Vérifier les informations détectées avant de les appliquer. Dans **Les hypothèses**, compléter chaque scénario : le loyer est mensuel et **par chambre**. Pour une location meublée entière, choisir une chambre et saisir le loyer total.
 5. Comparer les résultats et ouvrir les détails pour les projections sur 1, 5 et 10 ans.
+6. Utiliser les curseurs ou saisir les valeurs précisément. Choisir un rendement cible brut ou net avant impôts dans le scénario actif : l'application calcule un prix maximal théorique et la négociation nécessaire. **Appliquer au scénario** remplace sa négociation uniquement, après vérification de l'apport.
+7. Si une négociation est nécessaire, un message modifiable à copier est proposé à partir des hypothèses saisies. Il est généré localement, sans IA ni analyse du marché. Vérifier les montants et adapter le texte avant de l'envoyer.
 
 ## Hypothèses et limites
 
@@ -28,6 +30,7 @@ Les données sont enregistrées dans le stockage local du navigateur : pas de sy
 - Loyer potentiel = loyer par chambre × nombre de chambres × 12. Le rendement brut rapporte ce loyer au coût total, sans déduire la vacance ni les charges.
 - Revenu net avant financement = loyer potentiel après vacance − charges annuelles saisies. Le rendement net avant impôts rapporte ce revenu au coût total.
 - Cash-flow = revenu net avant financement − mensualités de prêt et assurance. Les flux cumulés supposent ces valeurs constantes ; le prêt et son assurance cessent à son échéance. Le capital restant dû est indiqué séparément.
+- Prix maximal pour un rendement cible = (revenu annuel retenu ÷ taux cible − travaux) ÷ (1 + taux de frais d'acquisition). Pour le brut, le revenu est le loyer potentiel ; pour le net, le revenu tient compte de la vacance et des charges saisies, mais pas des impôts ou du crédit. Le prix à viser est limité au prix affiché et arrondi à l'euro inférieur si une négociation est nécessaire. Le taux de négociation appliqué est arrondi de manière à ne pas dépasser le prix cible. Ces résultats ne prédisent ni la valeur de marché ni l'acceptation d'une offre.
 
 Les résultats sont **avant impôts** : aucun régime LMNP, amortissement fiscal, prélèvement social ou plus-value n'est calculé. Ils excluent notamment revente, fiscalité, revalorisation, impayés, coûts de financement non saisis et toute charge omise. Les valeurs initiales ne sont pas des recommandations ; les adapter au projet. Faire vérifier tout projet par les professionnels compétents.
 

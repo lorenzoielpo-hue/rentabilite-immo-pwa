@@ -56,6 +56,8 @@ summary { cursor: pointer; font-weight: 700; }
 .tabs button { flex: 1; padding: 9px 5px; border: 0; background: transparent; color: #82948a; font-size: 12px; }
 .tabs button[aria-pressed="true"] { background: white; color: #29674f; box-shadow: 0 2px 6px #1f4a3110; }
 .scenario-hint { margin: 12px 0 20px; }
+.copy-panel { margin: -4px 0 20px; }
+.copy-panel .help:not(:empty) { margin: 10px 0 0; color: #326d58; }
 fieldset { margin: 0 0 22px; padding: 0; border: 0; min-width: 0; }
 fieldset:last-child { margin-bottom: 0; }
 .target-panel { border-top: 1px solid #e4ede6; padding-top: 20px; margin-top: 22px; }

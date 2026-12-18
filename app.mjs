@@ -4,7 +4,7 @@ import { analyserHTML, analyserTexte } from "./annonce.mjs";
 const key = "immoclair-dossier-v1";
 const propertyKeys = ["url", "titre", "ville", "surface", "prix"];
 const sections = [
-  ["Acquisition", [["negociation", "Négociation (%)"], ["frais", "Frais d’acquisition (%)"], ["travaux", "Travaux et ameublement (€)"]]],
+  ["Acquisition", [["negociation", "Négociation (%)"], ["frais", "Frais d’acquisition (%)"], ["agence", "Frais d’agence en supplément (€)"], ["travaux", "Travaux et ameublement (€)"]]],
   ["Location", [["chambres", "Nombre de chambres"], ["loyer", "Loyer mensuel par chambre (€)"], ["vacance", "Vacance locative (%)"]]],
   ["Financement", [["apport", "Apport (€)"], ["duree", "Durée du prêt (années)"], ["taux", "Taux annuel du prêt (%)"], ["assurance", "Assurance annuelle sur capital initial (%)"]]],
   ["Charges annuelles non récupérables", [["taxe", "Taxe foncière (€)"], ["copro", "Copropriété (€)"], ["autres", "Autres charges et entretien (€)"]]]
@@ -13,6 +13,7 @@ const scenarioKeys = sections.flatMap(([, fields]) => fields.map(([field]) => fi
 const sliderConfig = {
   negociation: { max: 99.9, step: 0.1, fixed: true },
   frais: { max: 20, step: 0.1, limit: 100 },
+  agence: { max: 50000, step: 500, limit: 1e12 },
   travaux: { max: 100000, step: 1000, limit: 1e12 },
   chambres: { max: 10, step: 1, limit: 100, min: 1 },
   loyer: { max: 5000, step: 50, limit: 1e12 },
@@ -37,7 +38,8 @@ function validateSaved(data) {
   return data && typeof data === "object" &&
     propertyKeys.every(field => typeof data[field] === "string") &&
     Array.isArray(data.scenarios) && data.scenarios.length === 3 &&
-    data.scenarios.every(s => s && typeof s.nom === "string" && scenarioKeys.every(field => typeof s[field] === "string") &&
+    data.scenarios.every(s => s && typeof s.nom === "string" && scenarioKeys.every(field =>
+      typeof s[field] === "string" || (field === "agence" && s[field] === undefined)) &&
       (s.rendementCible === undefined || typeof s.rendementCible === "string") &&
       (s.typeCible === undefined || ["brut", "net"].includes(s.typeCible)));
 }
@@ -49,6 +51,7 @@ try {
     if (!validateSaved(saved)) throw new Error("format de données inconnu");
     dossier = saved;
     for (const scenario of dossier.scenarios) {
+      scenario.agence ??= "0";
       scenario.rendementCible ??= "8";
       scenario.typeCible ??= "brut";
     }
@@ -142,6 +145,12 @@ function renderFields() {
       if (slider) label.append(slider);
       grid.append(label);
     }
+    if (title === "Acquisition") {
+      const help = document.createElement("p");
+      help.className = "help wide";
+      help.textContent = "Les frais d’agence sont ajoutés au prix affiché. S’ils sont déjà inclus dans ce prix, laissez 0 € pour éviter de les compter deux fois.";
+      grid.append(help);
+    }
     fieldset.append(legend, grid);
     container.append(fieldset);
   }
@@ -155,12 +164,27 @@ function renderFields() {
 for (const tab of document.querySelectorAll("[data-scenario]")) {
   tab.addEventListener("click", () => {
     activeScenario = Number(tab.dataset.scenario);
+    document.getElementById("copy-status").textContent = "";
     for (const button of document.querySelectorAll("[data-scenario]")) {
       button.setAttribute("aria-pressed", String(button === tab));
     }
     renderFields();
   });
 }
+
+document.getElementById("copy-scenario").addEventListener("click", () => {
+  const source = dossier.scenarios[activeScenario];
+  const others = dossier.scenarios.filter((_, index) => index !== activeScenario);
+  if (!window.confirm(`Remplacer toutes les hypothèses et l’objectif de ${others.map(s => s.nom).join(" et ")} par ceux de ${source.nom} ? Cette action ne peut pas être annulée.`)) {
+    return;
+  }
+  for (const destination of others) {
+    for (const field of [...scenarioKeys, "rendementCible", "typeCible"]) destination[field] = source[field];
+  }
+  save();
+  renderResults();
+  document.getElementById("copy-status").textContent = `Hypothèses de ${source.nom} copiées dans ${others.map(s => s.nom).join(" et ")}. Vous pouvez maintenant les modifier séparément.`;
+});
 
 const money = value => new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(value);
 const percent = value => `${new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value)} %`;
@@ -204,6 +228,7 @@ function renderResults() {
       details.append(element("summary", "", "Voir le détail et les projections"));
       const list = element("dl");
       detail(list, "Prix négocié", money(result.prixNegocie));
+      detail(list, "Frais d’agence en supplément", money(Number(scenario.agence.replace(",", "."))));
       detail(list, "Coût total", money(result.coutTotal));
       detail(list, "Montant emprunté", money(result.emprunt));
       detail(list, "Rendement net avant impôts", percent(result.rendementNet));

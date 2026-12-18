@@ -44,6 +44,20 @@ test("prêt avec intérêts et assurance sur capital initial", () => {
   close(result.capitalRestant(1), 0);
 });
 
+test("les frais d’agence en supplément augmentent le coût, le prêt et réduisent le rendement", () => {
+  const dossier = creerDossier();
+  dossier.prix = "200000";
+  const scenario = Object.assign(dossier.scenarios[0], {
+    agence: "10000", loyer: "1500", apport: "20000", frais: "8"
+  });
+  const result = calculer(dossier, scenario);
+  close(result.coutTotal, 226000);
+  close(result.emprunt, 206000);
+  close(result.rendementBrut, 18000 / 226000 * 100);
+  assert.ok(result.mensualite > calculer(dossier, { ...scenario, agence: "0" }).mensualite);
+  assert.ok(calculer(dossier, { ...scenario, agence: "-1" }).erreur);
+});
+
 test("les hypothèses incohérentes ne produisent pas de calcul", () => {
   const dossier = creerDossier();
   dossier.prix = "100000";
@@ -78,6 +92,20 @@ test("calcule et applique une négociation atteignant le rendement brut visé", 
   close(objectif.prixMaximum, 215000 / 1.08);
   close(objectif.prixOffre, 199074);
   assert.ok(objectif.tauxNegociation > 9);
+  scenario.negociation = String(objectif.tauxNegociation);
+  assert.ok(calculer(dossier, scenario).rendementBrut >= 8);
+});
+
+test("le prix cible et l’apport tiennent compte des frais d’agence supplémentaires", () => {
+  const dossier = creerDossier();
+  dossier.prix = "220000";
+  const scenario = Object.assign(dossier.scenarios[0], {
+    loyer: "1500", travaux: "10000", agence: "5000", rendementCible: "8", apport: "230000"
+  });
+  const objectif = calculerObjectif(dossier, scenario);
+  close(objectif.prixMaximum, 210000 / 1.08);
+  assert.equal(objectif.apportTropEleve, true);
+  scenario.apport = "0";
   scenario.negociation = String(objectif.tauxNegociation);
   assert.ok(calculer(dossier, scenario).rendementBrut >= 8);
 });

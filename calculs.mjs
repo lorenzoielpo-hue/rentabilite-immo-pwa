@@ -1,7 +1,7 @@
 export function creerDossier() {
   const scenario = (nom, negociation, vacance) => ({
     nom, negociation: String(negociation), vacance: String(vacance),
-    chambres: "1", loyer: "0", travaux: "0", frais: "8", apport: "0",
+    chambres: "1", loyer: "0", travaux: "0", frais: "8", agence: "0", apport: "0",
     duree: "20", taux: "3.5", assurance: "0.3", taxe: "0", copro: "0", autres: "0",
     rendementCible: "8", typeCible: "brut"
   });
@@ -25,17 +25,17 @@ export function calculerObjectif(dossier, scenario) {
       nombre(scenario.taxe) - nombre(scenario.copro) - nombre(scenario.autres);
   if (revenu <= 0) return { erreur: "Le revenu annuel retenu doit être positif pour atteindre cet objectif." };
   const budgetTotal = revenu / (cible / 100);
-  const prixMaximum = (budgetTotal - nombre(scenario.travaux)) / (1 + nombre(scenario.frais) / 100);
+  const prixMaximum = (budgetTotal - nombre(scenario.travaux) - nombre(scenario.agence)) / (1 + nombre(scenario.frais) / 100);
   if (!Number.isFinite(prixMaximum)) return { erreur: "Le rendement cible est trop proche de zéro pour être calculé." };
   if (prixMaximum < 1) {
-    return { erreur: "Objectif inaccessible avec ces loyers et travaux, même à un prix d’achat proche de zéro." };
+    return { erreur: "Objectif inaccessible avec ces loyers, travaux et frais d’agence, même à un prix d’achat proche de zéro." };
   }
   const prixAnnonce = nombre(dossier.prix);
   const prixOffre = prixMaximum >= prixAnnonce ? prixAnnonce : Math.floor(prixMaximum);
   const tauxNegociation = prixOffre >= prixAnnonce ? 0 :
     Math.ceil((1 - prixOffre / prixAnnonce) * 100 * 1e8) / 1e8;
   if (tauxNegociation >= 100) return { erreur: "L’objectif exige un prix d’achat trop proche de zéro." };
-  const coutOffre = prixAnnonce * (1 - tauxNegociation / 100) * (1 + nombre(scenario.frais) / 100) + nombre(scenario.travaux);
+  const coutOffre = prixAnnonce * (1 - tauxNegociation / 100) * (1 + nombre(scenario.frais) / 100) + nombre(scenario.travaux) + nombre(scenario.agence);
   return {
     prixMaximum, prixOffre: prixAnnonce * (1 - tauxNegociation / 100),
     tauxNegociation, cibleDejaAtteinte: prixMaximum >= prixAnnonce,
@@ -51,12 +51,12 @@ function nombre(value) {
 
 export function calculer(dossier, scenario) {
   const fields = ["prix", "negociation", "vacance", "chambres", "loyer", "travaux",
-    "frais", "apport", "duree", "taux", "assurance", "taxe", "copro", "autres"];
+    "frais", "agence", "apport", "duree", "taux", "assurance", "taxe", "copro", "autres"];
   const values = Object.fromEntries(fields.map(key => [key, nombre(key === "prix" ? dossier.prix : scenario[key])]));
   if (fields.some(key => !Number.isFinite(values[key]) || values[key] < 0)) {
     return { erreur: "Renseignez tous les montants et taux avec des nombres positifs ou nuls." };
   }
-  const { prix, negociation, vacance, chambres, loyer, travaux, frais, apport, duree, taux, assurance, taxe, copro, autres } = values;
+  const { prix, negociation, vacance, chambres, loyer, travaux, frais, agence, apport, duree, taux, assurance, taxe, copro, autres } = values;
   if (prix <= 0) return { erreur: "Renseignez un prix d’annonce supérieur à zéro." };
   if (negociation >= 100 || vacance > 100 || frais > 100 || taux > 100 || assurance > 100) {
     return { erreur: "Vérifiez les pourcentages : la négociation doit être inférieure à 100 %, les autres taux à 100 % maximum." };
@@ -67,11 +67,11 @@ export function calculer(dossier, scenario) {
   if (!Number.isInteger(duree) || duree < 1 || duree > 50) {
     return { erreur: "La durée du prêt doit être entière, entre 1 et 50 ans." };
   }
-  if ([prix, loyer, travaux, apport, taxe, copro, autres].some(value => value > 1e12)) {
+  if ([prix, loyer, travaux, agence, apport, taxe, copro, autres].some(value => value > 1e12)) {
     return { erreur: "Chaque montant doit être inférieur ou égal à 1 000 milliards d’euros." };
   }
   const prixNegocie = prix * (1 - negociation / 100);
-  const coutTotal = prixNegocie * (1 + frais / 100) + travaux;
+  const coutTotal = prixNegocie * (1 + frais / 100) + travaux + agence;
   if (!Number.isFinite(coutTotal) || coutTotal <= 0) return { erreur: "Le coût total doit être supérieur à zéro." };
   if (apport > coutTotal) return { erreur: "L’apport ne peut pas dépasser le coût total." };
   const emprunt = coutTotal - apport;

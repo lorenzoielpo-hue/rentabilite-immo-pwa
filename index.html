@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#123f37">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Immo Clair">
+  <meta name="description" content="Simulez la rentabilité d'un investissement locatif.">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" href="./icon-180.png">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./style.css">
+  <title>Immo Clair — simulateur locatif</title>
+</head>
+<body>
+  <header class="top">
+    <div class="top-inner">
+      <a class="brand" href="./" aria-label="Immo Clair, accueil"><span class="brand-icon" aria-hidden="true">⌂</span><span>immo<span class="brand-accent">clair</span><small>SIMULATEUR LOCATIF</small></span></a>
+      <span class="privacy"><span aria-hidden="true">●</span> Données sur cet appareil</span>
+    </div>
+  </header>
+  <main>
+    <section class="intro">
+      <div>
+        <p class="eyebrow">VOTRE PROJET IMMOBILIER</p>
+        <h1>Investissez avec <em>clarté.</em></h1>
+        <p class="lead">Comparez vos hypothèses et découvrez ce que votre bien pourrait vraiment rapporter.</p>
+      </div>
+      <div class="intro-note"><span class="intro-symbol" aria-hidden="true">↗</span><span>Pour votre location meublée<br><strong>ou votre colocation.</strong></span></div>
+    </section>
+    <div id="storage-error" class="notice error" role="alert" hidden></div>
+    <div id="offline-status" class="status" role="status">Préparation du mode hors ligne…</div>
+    <div class="workspace">
+      <div class="left-column">
+        <section class="card">
+          <div class="section-title"><span class="number">01</span><div><h2>Le bien</h2><p>Les informations de votre annonce</p></div></div>
+          <div class="fields">
+            <label class="wide">Lien de l’annonce <span class="optional">facultatif</span><div class="url-row"><input id="url" type="url" inputmode="url" autocomplete="url" placeholder="https://..."><button id="import-url" class="secondary" type="button">Lire</button></div></label>
+            <p class="help wide">La lecture directe dépend du site et peut être bloquée. Vous pouvez aussi coller le texte de l’annonce ci-dessous.</p>
+            <details class="wide paste"><summary>Coller le texte d’une annonce</summary>
+              <label for="listing-text">Texte de l’annonce</label>
+              <textarea id="listing-text" rows="5" placeholder="Collez ici le texte copié depuis l’annonce"></textarea>
+              <button id="import-text" class="secondary" type="button">Détecter les informations</button>
+            </details>
+            <div class="wide" id="import-message" role="status"></div>
+            <div class="wide preview" id="preview" hidden>
+              <strong>Vérifiez les données détectées</strong>
+              <p id="preview-text"></p>
+              <div class="button-row"><button type="button" class="primary" id="apply-import">Appliquer</button><button type="button" class="secondary" id="cancel-import">Annuler</button></div>
+            </div>
+            <label class="wide">Nom du bien <input id="titre" type="text" placeholder="Ex. Appartement centre-ville"></label>
+            <label>Ville <input id="ville" type="text" placeholder="Ex. Lyon"></label>
+            <label>Surface (m²) <input id="surface" type="text" inputmode="decimal" placeholder="Ex. 65"></label>
+            <label class="wide">Prix affiché (€) <input id="prix" type="text" inputmode="decimal" placeholder="Ex. 200000" required></label>
+          </div>
+        </section>
+        <section class="card">
+          <div class="section-title"><span class="number">02</span><div><h2>Les hypothèses</h2><p>Un scénario, plusieurs possibilités</p></div></div>
+          <div class="tabs" role="group" aria-label="Choisir le scénario">
+            <button type="button" data-scenario="0" aria-pressed="true">Prudent</button>
+            <button type="button" data-scenario="1" aria-pressed="false">Central</button>
+            <button type="button" data-scenario="2" aria-pressed="false">Optimiste</button>
+          </div>
+          <p class="scenario-hint">Chaque scénario possède ses propres hypothèses. Les autres ne sont pas modifiés.</p>
+          <div id="scenario-fields"></div>
+        </section>
+      </div>
+      <div class="right-column">
+        <section class="card results-card" aria-labelledby="results-title">
+          <div class="section-title"><span class="number light">03</span><div><h2 id="results-title">Vos résultats</h2><p>Comparez les trois scénarios</p></div></div>
+          <p class="result-disclaimer">Estimations <strong>avant impôts</strong>, hors fiscalité LMNP et revente. Aucun chiffre n’est garanti.</p>
+          <div id="results" aria-live="polite"></div>
+        </section>
+        <section class="card info-card">
+          <h2>Comment ça marche ?</h2>
+          <p>Les rendements sont calculés sur le coût total : prix négocié, frais d’acquisition et travaux. Le cash-flow tient compte de la vacance, des charges et du prêt.</p>
+          <p>Les loyers et charges restent constants dans les projections. Assurance du prêt sur capital initial ; aucun impôt, frais bancaire non saisi, inflation ou revente n’est inclus.</p>
+          <p>À titre indicatif uniquement : faites vérifier vos hypothèses par des professionnels.</p>
+        </section>
+      </div>
+    </div>
+    <footer>Immo Clair · Un seul bien enregistré sur cet appareil · Aucune synchronisation</footer>
+  </main>
+  <script type="module" src="./app.mjs"></script>
+</body>
+</html>

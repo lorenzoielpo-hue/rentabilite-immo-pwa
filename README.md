@@ -42,3 +42,4 @@ Le site est statique : publier tous les fichiers à la racine d'un hébergement 
 Pour tester localement, servir le dossier avec `python3 -m http.server 8000`, puis ouvrir `http://localhost:8000/`. Les modules et le mode hors ligne ne fonctionnent pas correctement en ouvrant simplement `index.html` par une URL `file://`.
 
 Avec Node.js : `node --test tests/*.test.mjs`. Pour régénérer les icônes : `node scripts/generate-icons.mjs`. Après toute modification d'un fichier mis en cache, incrémenter le nom du cache dans `service-worker.js` afin que les appareils récupèrent la nouvelle version.
+

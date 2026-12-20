@@ -32,6 +32,10 @@
     </section>
     <div id="storage-error" class="notice error" role="alert" hidden></div>
     <div id="offline-status" class="status" role="status">Préparation du mode hors ligne…</div>
+    <div class="tabs mode-tabs" role="group" aria-label="Choisir la simulation">
+      <button type="button" data-mode="simple" aria-pressed="true">Simulation simple</button>
+      <button type="button" data-mode="avancee" aria-pressed="false">Simulation avancée</button>
+    </div>
     <div class="workspace">
       <div class="left-column">
         <section class="card" aria-labelledby="projects-title">
@@ -86,7 +90,26 @@
             <button type="button" class="secondary" id="copy-scenario">Copier vers les deux autres scénarios</button>
             <p id="copy-status" class="help" role="status"></p>
           </div>
+          <label>Type de bien pour l’estimation des frais
+            <select id="type-bien"><option value="ancien">Ancien — environ 8 %</option><option value="neuf">Neuf — environ 2,5 %</option></select>
+          </label>
+          <p class="help estimate-help">Frais indicatifs, modifiables ci-dessous ; la base et le montant exact dépendent notamment du bien et du département. Taux de crédit indicatifs de décembre 2026, hors assurance : 3,55 % jusqu’à 15 ans, 3,80 % jusqu’à 20 ans, 3,90 % au-delà. Les autres durées sont approximées par palier. Le taux est réajusté lorsque la durée change, puis reste modifiable ; il n’est pas actualisé en ligne. À vérifier auprès de votre banque et de votre notaire.</p>
           <div id="scenario-fields"></div>
+          <div id="advanced-fields" hidden>
+            <fieldset>
+              <legend>Hypothèses complémentaires — IS</legend>
+              <div class="field-grid">
+                <label>Assurance PNO annuelle (€)<input data-advanced="pno" type="text" inputmode="decimal"></label>
+                <label>Comptable annuel (€)<input data-advanced="comptable" type="text" inputmode="decimal"></label>
+                <label>Part du terrain non amortissable (%)<input data-advanced="partTerrain" type="text" inputmode="decimal"></label>
+                <label>Durée d’amortissement du bâtiment (années)<input data-advanced="dureeAmortissement" type="text" inputmode="numeric"></label>
+                <label>Part amortissable des travaux et meubles (€)<input data-advanced="travauxAmortissables" type="text" inputmode="decimal"></label>
+                <label>Durée d’amortissement des travaux et meubles (années)<input data-advanced="dureeTravaux" type="text" inputmode="numeric"></label>
+                <label class="wide">Éligible au taux réduit d’IS ? <select data-advanced="tauxReduit"><option value="oui">Oui — 15 % jusqu’à 42 500 €</option><option value="non">Non — 25 % dès le premier euro</option></select></label>
+              </div>
+              <p class="help advanced-help">Ne saisissez pas à nouveau la PNO et le comptable dans les autres charges. Le taux réduit suppose notamment un CA HT ≤ 10 M€, un capital entièrement libéré et détenu à 75 % au moins par des personnes physiques. Vérifiez votre éligibilité.</p>
+            </fieldset>
+          </div>
           <div class="target-panel">
             <h3>Votre objectif de rendement</h3>
             <p class="scenario-hint">Calculé pour le scénario sélectionné, sans évaluation du marché.</p>
@@ -111,10 +134,15 @@
           <p class="result-disclaimer">Estimations <strong>avant impôts</strong>, hors fiscalité LMNP et revente. Aucun chiffre n’est garanti.</p>
           <div id="results" aria-live="polite"></div>
         </section>
+        <section class="card results-card" id="advanced-results-card" aria-labelledby="advanced-results-title" hidden>
+          <div class="section-title"><span class="number light">03</span><div><h2 id="advanced-results-title">Simulation avancée à l’IS</h2><p>Première année complète — trois scénarios</p></div></div>
+          <p class="result-disclaimer">Estimation pour une société à l’IS, sans distribution. Amortissement linéaire : terrain exclu ; frais d’acquisition et d’agence non amortis ni déduits. Ni déficits antérieurs ni revente pris en compte. À vérifier avec un expert-comptable.</p>
+          <div id="advanced-results" aria-live="polite"></div>
+        </section>
         <section class="card info-card">
           <h2>Comment ça marche ?</h2>
           <p>Les rendements sont calculés sur le coût total : prix négocié, frais d’acquisition, frais d’agence en supplément et travaux. Le cash-flow tient compte de la vacance, des charges et du prêt.</p>
-          <p>Les loyers et charges restent constants dans les projections. Assurance du prêt sur capital initial ; aucun impôt, frais bancaire non saisi, inflation ou revente n’est inclus.</p>
+          <p>Les loyers et charges restent constants dans les projections simples, avant impôts. Assurance du prêt sur capital initial ; frais bancaires non saisis, inflation et revente exclus. La simulation avancée estime l’IS de première année uniquement.</p>
           <p>À titre indicatif uniquement : faites vérifier vos hypothèses par des professionnels.</p>
         </section>
       </div>

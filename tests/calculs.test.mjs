@@ -1,26 +1,85 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { creerDossier, creerDossierVide, migrerDossier, calculer, calculerObjectif } from "../calculs.mjs";
+import { creerDossier, creerDossierVide, migrerDossier, calculer, calculerAvance, calculerObjectif, tauxIndicatif } from "../calculs.mjs";
 import { analyserTexte } from "../annonce.mjs";
 
 function close(actual, expected) {
   assert.ok(Math.abs(actual - expected) < 0.01, `${actual} != ${expected}`);
 }
 
-test("un projet réinitialisé efface le bien et met à zéro les trois scénarios", () => {
+test("un projet réinitialisé efface le bien et rétablit les hypothèses initiales", () => {
   const dossier = creerDossierVide();
-  assert.equal(dossier.prix, "0");
-  assert.equal(dossier.surface, "0");
+  assert.equal(dossier.prix, "");
+  assert.equal(dossier.surface, "");
   assert.equal(dossier.url, "");
   assert.equal(dossier.titre, "");
   assert.equal(dossier.ville, "");
   assert.deepEqual(dossier.scenarios.map(s => s.nom), ["Prudent", "Central", "Optimiste"]);
   for (const scenario of dossier.scenarios) {
-    for (const [field, value] of Object.entries(scenario)) {
-      if (field !== "nom" && field !== "typeCible") assert.equal(value, "0", field);
-    }
+    assert.equal(scenario.frais, "8");
+    assert.equal(scenario.duree, "20");
+    assert.equal(scenario.taux, "3.8");
     assert.equal(scenario.typeCible, "brut");
     assert.ok(calculer(dossier, scenario).erreur);
+  }
+});
+
+test("les taux indicatifs suivent les paliers et refusent les durées invalides", () => {
+  for (const [duree, attendu] of [["1", "3.55"], ["15", "3.55"], ["16", "3.8"], ["20", "3.8"], ["21", "3.9"], ["50", "3.9"], ["0", null], ["1.5", null], ["51", null], ["", null]]) {
+    assert.equal(tauxIndicatif(duree), attendu);
+  }
+});
+
+test("les hypothèses avancées se migrent sans modifier les taux et frais enregistrés", () => {
+  const dossier = creerDossier();
+  const scenario = dossier.scenarios[0];
+  scenario.taux = "1.2";
+  scenario.frais = "6.7";
+  delete scenario.pno;
+  delete scenario.tauxReduit;
+  migrerDossier(dossier);
+  assert.equal(scenario.taux, "1.2");
+  assert.equal(scenario.frais, "6.7");
+  assert.equal(scenario.pno, "150");
+  assert.equal(scenario.tauxReduit, "oui");
+});
+
+test("simulation à l'IS : amortissement, intérêts, assurance et cash-flow de première année", () => {
+  const dossier = creerDossier();
+  dossier.prix = "200000";
+  const scenario = Object.assign(dossier.scenarios[0], {
+    frais: "0", travaux: "20000", travauxAmortissables: "10000", dureeTravaux: "10",
+    apport: "20000", duree: "20", taux: "12", assurance: "1.2", loyer: "6000",
+    vacance: "0", taxe: "1000", copro: "500", autres: "300",
+    pno: "200", comptable: "1000", partTerrain: "10", dureeAmortissement: "30"
+  });
+  const simple = calculer(dossier, scenario);
+  const result = calculerAvance(dossier, scenario);
+  close(result.loyers, 72000);
+  close(result.charges, 3000);
+  close(result.amortissement, 7000);
+  close(result.interets, simple.mensualiteHorsAssurance * 12 - (simple.emprunt - simple.capitalRestant(1)));
+  close(result.assuranceEmprunt, 2400);
+  close(result.resultatFiscal, 72000 - 3000 - 7000 - result.interets - 2400);
+  close(result.impot, Math.min(42500, result.resultatFiscal) * 0.15 + Math.max(0, result.resultatFiscal - 42500) * 0.25);
+  close(result.cashflow, simple.cashflow - (1200 + result.impot) / 12);
+});
+
+test("barème IS, déficit et validations des hypothèses avancées", () => {
+  const dossier = creerDossier();
+  dossier.prix = "120000";
+  const scenario = Object.assign(dossier.scenarios[0], {
+    frais: "0", apport: "120000", partTerrain: "100", pno: "0", comptable: "0",
+    loyer: "5000", vacance: "0"
+  });
+  close(calculerAvance(dossier, scenario).impot, 42500 * 0.15 + 17500 * 0.25);
+  scenario.tauxReduit = "non";
+  close(calculerAvance(dossier, scenario).impot, 60000 * 0.25);
+  scenario.loyer = "0";
+  scenario.comptable = "1000";
+  assert.equal(calculerAvance(dossier, scenario).impot, 0);
+  for (const [field, value] of [["partTerrain", "101"], ["dureeTravaux", "0"], ["pno", "-1"], ["travauxAmortissables", "1"], ["tauxReduit", "inconnu"]]) {
+    assert.ok(calculerAvance(dossier, { ...scenario, [field]: value }).erreur, field);
   }
 });
 

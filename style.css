@@ -59,6 +59,11 @@ summary { cursor: pointer; font-weight: 700; }
 .tabs { display: flex; padding: 4px; background: #f0f5f0; border-radius: 10px; gap: 4px; }
 .tabs button { flex: 1; padding: 9px 5px; border: 0; background: transparent; color: #82948a; font-size: 12px; }
 .tabs button[aria-pressed="true"] { background: white; color: #29674f; box-shadow: 0 2px 6px #1f4a3110; }
+.mode-tabs { margin: 0 0 20px; max-width: 430px; }
+.estimate-help { margin: 10px 0 20px; }
+.advanced-help { margin: 14px 0 0; }
+#advanced-fields { border-top: 1px solid #e4ede6; padding-top: 20px; margin-top: 22px; }
+#advanced-results .result-name { margin-bottom: 13px; }
 .scenario-hint { margin: 12px 0 20px; }
 .copy-panel, .reset-panel { margin: -4px 0 20px; }
 .copy-panel .help:not(:empty), .reset-panel .help:not(:empty) { margin: 10px 0 0; color: #326d58; }

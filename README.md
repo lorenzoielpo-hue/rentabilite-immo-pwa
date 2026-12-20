@@ -22,7 +22,8 @@ Les données sont enregistrées dans le stockage local du navigateur : pas de sy
 6. Utiliser les curseurs ou saisir les valeurs précisément. Choisir un rendement cible brut ou net avant impôts dans le scénario actif : l'application calcule un prix maximal théorique et la négociation nécessaire. **Appliquer au scénario** remplace sa négociation uniquement, après vérification de l'apport.
 7. Si une négociation est nécessaire, un message modifiable à copier est proposé à partir des hypothèses saisies. Il est généré localement, sans IA ni analyse du marché. Vérifier les montants et adapter le texte avant de l'envoyer.
 8. Pour réutiliser toutes les hypothèses du scénario sélectionné, y compris les frais d'agence et l'objectif de rendement, choisir **Copier vers les deux autres scénarios** puis confirmer. Les données existantes des deux autres scénarios sont remplacées, mais leurs noms sont conservés. Vous pouvez ensuite les modifier indépendamment ; le bien reste commun aux trois scénarios.
-9. Pour repartir de zéro, choisir **Réinitialiser tout le projet** puis confirmer. Les informations du bien sont effacées et les valeurs numériques des trois scénarios sont mises à zéro sur cet appareil. Cette action est irréversible. Il faut notamment renseigner un prix positif, au moins une chambre, une durée de prêt et un rendement cible valides avant d'obtenir les calculs correspondants.
+9. Pour repartir de zéro, choisir **Réinitialiser tout le projet** puis confirmer. Les informations du bien sont effacées et les hypothèses initiales des trois scénarios rétablies. Les sauvegardes nommées sont conservées. Cette action est irréversible.
+10. Dans **Simulation avancée**, compléter les hypothèses propres à chaque scénario et vérifier l'éligibilité au taux réduit d'IS. Les résultats portent sur une première année complète. Les hypothèses du bien et des scénarios sont partagées avec la simulation simple et enregistrées avec le projet.
 
 ## Mettre un projet de côté
 
@@ -44,7 +45,21 @@ Pour une ancienne simulation, confirmer que le prix enregistré est bien net ven
 - Cash-flow = revenu net avant financement − mensualités de prêt et assurance. Les flux cumulés supposent ces valeurs constantes ; le prêt et son assurance cessent à son échéance. Le capital restant dû est indiqué séparément.
 - Prix net vendeur maximal pour un rendement cible = (revenu annuel retenu ÷ taux cible − travaux) ÷ (1 + taux de frais d'acquisition + taux de frais d'agence). Pour le brut, le revenu est le loyer potentiel ; pour le net, le revenu tient compte de la vacance et des charges saisies, mais pas des impôts ou du crédit. Le prix à viser est limité au prix net vendeur saisi et arrondi à l'euro inférieur si une négociation est nécessaire. Le taux de négociation appliqué est arrondi de manière à ne pas dépasser le prix cible. Ces résultats ne prédisent ni la valeur de marché ni l'acceptation d'une offre.
 
-Les résultats sont **avant impôts** : aucun régime LMNP, amortissement fiscal, prélèvement social ou plus-value n'est calculé. Ils excluent notamment revente, fiscalité, revalorisation, impayés, coûts de financement non saisis et toute charge omise. Les valeurs initiales ne sont pas des recommandations ; les adapter au projet. Faire vérifier tout projet par les professionnels compétents.
+### Valeurs indicatives
+
+À l'ouverture d'un nouveau projet et à sa réinitialisation, les frais d'acquisition sont estimés à 8 % pour l'ancien et, en sélectionnant « neuf », à 2,5 %. Le changement de type réinitialise ce taux, qui reste modifiable. Ce sont des approximations, non un calcul des droits réels : voir les [Notaires de France](https://www.notaires.fr/en/housing-tax-system/financing/cost-buying-house-conveyancing-fees).
+
+Le taux nominal hors assurance est prérempli à 3,55 % jusqu'à 15 ans, 3,80 % de 16 à 20 ans et 3,90 % au-delà, d'après le [baromètre Meilleurtaux de décembre 2026](https://www.meilleurtaux.com/credit-immobilier/barometre-des-taux.html). Pour les durées hors 15, 20 et 25 ans, il s'agit d'une approximation par palier, pas d'un taux de marché mesuré. Le taux est réinitialisé lorsqu'on change la durée, puis modifiable manuellement. Aucun taux n'est actualisé automatiquement par Internet ; ces valeurs peuvent devenir obsolètes et dépendent du dossier. Les projets déjà enregistrés conservent leurs valeurs. Les autres hypothèses (dont assurance, vacance, frais de comptable, PNO et amortissement) sont des exemples à adapter, pas des données connues du bien.
+
+### Simulation avancée à l'IS
+
+Elle estime la **première année complète**, avec mise en location et début du prêt en début d'année et un exercice de 12 mois. Loyers après vacance − charges non récupérables (incluant PNO et comptable) − intérêts et assurance emprunteur − amortissements donnent le résultat fiscal estimé. Le remboursement du capital n'est pas déductible, mais est inclus dans le cash-flow. Ne pas saisir la PNO ou le comptable une seconde fois dans les autres charges.
+
+L'amortissement est linéaire : prix net vendeur négocié hors part du terrain, divisé par la durée du bâtiment, plus la base amortissable saisie des travaux et meubles divisée par sa durée. Les frais d'acquisition et d'agence ne sont ni amortis ni déduits ; les travaux non inclus dans la base amortissable ne sont pas déduits. La ventilation et les durées sont des hypothèses simplifiées à valider avec un expert-comptable, non un plan comptable par composants.
+
+Si l'éligibilité est sélectionnée, l'IS estimé est de 15 % sur les premiers 42 500 € de bénéfice et 25 % au-delà ; sinon, 25 % dès le premier euro. Le taux réduit suppose notamment un chiffre d'affaires HT ≤ 10 M€, un capital entièrement libéré et détenu à au moins 75 % par des personnes physiques (directement ou sous conditions via une société) : voir [Service Public Entreprendre](https://entreprendre.service-public.gouv.fr/vosdroits/F23575). L'application ne vérifie pas ces critères, n'intègre pas les autres activités de la société, les déficits antérieurs ni leur report, d'autres impôts, la distribution aux associés ou la revente. Un déficit de première année ne crée pas de crédit d'IS dans cette estimation.
+
+La simulation simple reste **avant impôts** ; aucun régime LMNP ni prélèvement social n'est calculé. Les simulations excluent notamment revalorisation, impayés, coûts de financement non saisis et charges omises. Les valeurs initiales ne sont pas des recommandations ; les adapter au projet. Faire vérifier tout projet par les professionnels compétents.
 
 ## Publication et développement
 

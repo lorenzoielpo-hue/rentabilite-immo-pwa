@@ -1,11 +1,32 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { creerDossier, calculer, calculerObjectif } from "../calculs.mjs";
+import { creerDossier, migrerDossier, calculer, calculerObjectif } from "../calculs.mjs";
 import { analyserTexte } from "../annonce.mjs";
 
 function close(actual, expected) {
   assert.ok(Math.abs(actual - expected) < 0.01, `${actual} != ${expected}`);
 }
+
+test("les anciennes simulations demandent confirmation et conservent les montants d’agence", () => {
+  const dossier = creerDossier();
+  dossier.prix = "200000";
+  delete dossier.prixNetConfirme;
+  for (const scenario of dossier.scenarios) delete scenario.agenceTaux;
+  dossier.scenarios[0].agence = "10000";
+  dossier.scenarios[1].agence = "0,00";
+  migrerDossier(dossier);
+  assert.equal(dossier.prixNetConfirme, false);
+  assert.equal(dossier.scenarios[0].agence, "10000");
+  assert.equal(dossier.scenarios[0].agenceTaux, "");
+  assert.ok(calculer(dossier, dossier.scenarios[0]).erreur);
+  assert.equal(dossier.scenarios[1].agenceTaux, "0");
+  assert.equal(dossier.scenarios[2].agenceTaux, "0");
+  dossier.prixNetConfirme = true;
+  dossier.scenarios[0].agenceTaux = "5";
+  migrerDossier(dossier);
+  assert.equal(dossier.prixNetConfirme, true);
+  assert.equal(dossier.scenarios[0].agenceTaux, "5");
+});
 
 test("négociation, vacance, charges et financement comptant", () => {
   const dossier = creerDossier();
@@ -44,18 +65,20 @@ test("prêt avec intérêts et assurance sur capital initial", () => {
   close(result.capitalRestant(1), 0);
 });
 
-test("les frais d’agence en supplément augmentent le coût, le prêt et réduisent le rendement", () => {
+test("les frais d’agence sont calculés sur le prix net vendeur négocié", () => {
   const dossier = creerDossier();
   dossier.prix = "200000";
   const scenario = Object.assign(dossier.scenarios[0], {
-    agence: "10000", loyer: "1500", apport: "20000", frais: "8"
+    agenceTaux: "5", negociation: "10", loyer: "1500", apport: "20000", frais: "8"
   });
   const result = calculer(dossier, scenario);
-  close(result.coutTotal, 226000);
-  close(result.emprunt, 206000);
-  close(result.rendementBrut, 18000 / 226000 * 100);
-  assert.ok(result.mensualite > calculer(dossier, { ...scenario, agence: "0" }).mensualite);
-  assert.ok(calculer(dossier, { ...scenario, agence: "-1" }).erreur);
+  close(result.prixNegocie, 180000);
+  close(result.fraisAgence, 9000);
+  close(result.coutTotal, 203400);
+  close(result.emprunt, 183400);
+  close(result.rendementBrut, 18000 / 203400 * 100);
+  assert.ok(result.mensualite > calculer(dossier, { ...scenario, agenceTaux: "0" }).mensualite);
+  for (const taux of ["-1", "101", ""]) assert.ok(calculer(dossier, { ...scenario, agenceTaux: taux }).erreur);
 });
 
 test("les hypothèses incohérentes ne produisent pas de calcul", () => {
@@ -100,14 +123,29 @@ test("le prix cible et l’apport tiennent compte des frais d’agence suppléme
   const dossier = creerDossier();
   dossier.prix = "220000";
   const scenario = Object.assign(dossier.scenarios[0], {
-    loyer: "1500", travaux: "10000", agence: "5000", rendementCible: "8", apport: "230000"
+    loyer: "1500", travaux: "10000", agenceTaux: "5", rendementCible: "8", apport: "230000"
   });
   const objectif = calculerObjectif(dossier, scenario);
-  close(objectif.prixMaximum, 210000 / 1.08);
+  close(objectif.prixMaximum, 215000 / 1.13);
   assert.equal(objectif.apportTropEleve, true);
   scenario.apport = "0";
   scenario.negociation = String(objectif.tauxNegociation);
   assert.ok(calculer(dossier, scenario).rendementBrut >= 8);
+});
+
+test("le prix cible net atteint le rendement demandé avec des frais d’agence proportionnels", () => {
+  const dossier = creerDossier();
+  dossier.prix = "200000";
+  const scenario = Object.assign(dossier.scenarios[0], {
+    chambres: "3", loyer: "500", vacance: "10", taxe: "1200", copro: "1000",
+    autres: "1000", agenceTaux: "4,5", rendementCible: "8", typeCible: "net"
+  });
+  const objectif = calculerObjectif(dossier, scenario);
+  close(objectif.prixMaximum, 162500 / 1.125);
+  scenario.negociation = String(objectif.tauxNegociation);
+  const result = calculer(dossier, scenario);
+  assert.ok(result.rendementNet >= 8);
+  close(result.fraisAgence, result.prixNegocie * 0.045);
 });
 
 test("rendement net inclut vacance et charges et peut être déjà atteint", () => {

@@ -1,14 +1,27 @@
 export function creerDossier() {
   const scenario = (nom, negociation, vacance) => ({
     nom, negociation: String(negociation), vacance: String(vacance),
-    chambres: "1", loyer: "0", travaux: "0", frais: "8", agence: "0", apport: "0",
+    chambres: "1", loyer: "0", travaux: "0", frais: "8", agenceTaux: "0", apport: "0",
     duree: "20", taux: "3.5", assurance: "0.3", taxe: "0", copro: "0", autres: "0",
     rendementCible: "8", typeCible: "brut"
   });
   return {
-    url: "", titre: "", ville: "", surface: "", prix: "",
+    url: "", titre: "", ville: "", surface: "", prix: "", prixNetConfirme: true,
     scenarios: [scenario("Prudent", 0, 10), scenario("Central", 5, 5), scenario("Optimiste", 10, 2)]
   };
+}
+
+export function migrerDossier(dossier) {
+  dossier.prixNetConfirme ??= !dossier.prix.trim();
+  for (const scenario of dossier.scenarios) {
+    if (scenario.agenceTaux === undefined) {
+      const oldFee = scenario.agence?.trim().replace(",", ".");
+      scenario.agenceTaux = oldFee === undefined || /^0+(?:\.0+)?$/.test(oldFee) ? "0" : "";
+    }
+    scenario.rendementCible ??= "8";
+    scenario.typeCible ??= "brut";
+  }
+  return dossier;
 }
 
 export function calculerObjectif(dossier, scenario) {
@@ -25,7 +38,8 @@ export function calculerObjectif(dossier, scenario) {
       nombre(scenario.taxe) - nombre(scenario.copro) - nombre(scenario.autres);
   if (revenu <= 0) return { erreur: "Le revenu annuel retenu doit être positif pour atteindre cet objectif." };
   const budgetTotal = revenu / (cible / 100);
-  const prixMaximum = (budgetTotal - nombre(scenario.travaux) - nombre(scenario.agence)) / (1 + nombre(scenario.frais) / 100);
+  const coefficient = 1 + (nombre(scenario.frais) + nombre(scenario.agenceTaux)) / 100;
+  const prixMaximum = (budgetTotal - nombre(scenario.travaux)) / coefficient;
   if (!Number.isFinite(prixMaximum)) return { erreur: "Le rendement cible est trop proche de zéro pour être calculé." };
   if (prixMaximum < 1) {
     return { erreur: "Objectif inaccessible avec ces loyers, travaux et frais d’agence, même à un prix d’achat proche de zéro." };
@@ -35,7 +49,7 @@ export function calculerObjectif(dossier, scenario) {
   const tauxNegociation = prixOffre >= prixAnnonce ? 0 :
     Math.ceil((1 - prixOffre / prixAnnonce) * 100 * 1e8) / 1e8;
   if (tauxNegociation >= 100) return { erreur: "L’objectif exige un prix d’achat trop proche de zéro." };
-  const coutOffre = prixAnnonce * (1 - tauxNegociation / 100) * (1 + nombre(scenario.frais) / 100) + nombre(scenario.travaux) + nombre(scenario.agence);
+  const coutOffre = prixAnnonce * (1 - tauxNegociation / 100) * coefficient + nombre(scenario.travaux);
   return {
     prixMaximum, prixOffre: prixAnnonce * (1 - tauxNegociation / 100),
     tauxNegociation, cibleDejaAtteinte: prixMaximum >= prixAnnonce,
@@ -51,14 +65,14 @@ function nombre(value) {
 
 export function calculer(dossier, scenario) {
   const fields = ["prix", "negociation", "vacance", "chambres", "loyer", "travaux",
-    "frais", "agence", "apport", "duree", "taux", "assurance", "taxe", "copro", "autres"];
+    "frais", "agenceTaux", "apport", "duree", "taux", "assurance", "taxe", "copro", "autres"];
   const values = Object.fromEntries(fields.map(key => [key, nombre(key === "prix" ? dossier.prix : scenario[key])]));
   if (fields.some(key => !Number.isFinite(values[key]) || values[key] < 0)) {
     return { erreur: "Renseignez tous les montants et taux avec des nombres positifs ou nuls." };
   }
-  const { prix, negociation, vacance, chambres, loyer, travaux, frais, agence, apport, duree, taux, assurance, taxe, copro, autres } = values;
-  if (prix <= 0) return { erreur: "Renseignez un prix d’annonce supérieur à zéro." };
-  if (negociation >= 100 || vacance > 100 || frais > 100 || taux > 100 || assurance > 100) {
+  const { prix, negociation, vacance, chambres, loyer, travaux, frais, agenceTaux, apport, duree, taux, assurance, taxe, copro, autres } = values;
+  if (prix <= 0) return { erreur: "Renseignez un prix net vendeur supérieur à zéro." };
+  if (negociation >= 100 || vacance > 100 || frais > 100 || agenceTaux > 100 || taux > 100 || assurance > 100) {
     return { erreur: "Vérifiez les pourcentages : la négociation doit être inférieure à 100 %, les autres taux à 100 % maximum." };
   }
   if (!Number.isInteger(chambres) || chambres < 1 || chambres > 100) {
@@ -67,11 +81,12 @@ export function calculer(dossier, scenario) {
   if (!Number.isInteger(duree) || duree < 1 || duree > 50) {
     return { erreur: "La durée du prêt doit être entière, entre 1 et 50 ans." };
   }
-  if ([prix, loyer, travaux, agence, apport, taxe, copro, autres].some(value => value > 1e12)) {
+  if ([prix, loyer, travaux, apport, taxe, copro, autres].some(value => value > 1e12)) {
     return { erreur: "Chaque montant doit être inférieur ou égal à 1 000 milliards d’euros." };
   }
   const prixNegocie = prix * (1 - negociation / 100);
-  const coutTotal = prixNegocie * (1 + frais / 100) + travaux + agence;
+  const fraisAgence = prixNegocie * agenceTaux / 100;
+  const coutTotal = prixNegocie * (1 + frais / 100) + travaux + fraisAgence;
   if (!Number.isFinite(coutTotal) || coutTotal <= 0) return { erreur: "Le coût total doit être supérieur à zéro." };
   if (apport > coutTotal) return { erreur: "L’apport ne peut pas dépasser le coût total." };
   const emprunt = coutTotal - apport;
@@ -90,7 +105,7 @@ export function calculer(dossier, scenario) {
     return capital;
   };
   return {
-    prixNegocie, coutTotal, emprunt,
+    prixNegocie, fraisAgence, coutTotal, emprunt,
     rendementBrut: loyerAnnuel / coutTotal * 100,
     rendementNet: revenuNet / coutTotal * 100,
     mensualite: mensualite + assuranceMensuelle,

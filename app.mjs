@@ -1,10 +1,10 @@
-import { creerDossier, calculer, calculerObjectif } from "./calculs.mjs";
+import { creerDossier, migrerDossier, calculer, calculerObjectif } from "./calculs.mjs";
 import { analyserHTML, analyserTexte } from "./annonce.mjs";
 
 const key = "immoclair-dossier-v1";
 const propertyKeys = ["url", "titre", "ville", "surface", "prix"];
 const sections = [
-  ["Acquisition", [["negociation", "Négociation (%)"], ["frais", "Frais d’acquisition (%)"], ["agence", "Frais d’agence en supplément (€)"], ["travaux", "Travaux et ameublement (€)"]]],
+  ["Acquisition", [["negociation", "Négociation (%)"], ["frais", "Frais d’acquisition (%)"], ["agenceTaux", "Frais d’agence (% du net vendeur)"], ["travaux", "Travaux et ameublement (€)"]]],
   ["Location", [["chambres", "Nombre de chambres"], ["loyer", "Loyer mensuel par chambre (€)"], ["vacance", "Vacance locative (%)"]]],
   ["Financement", [["apport", "Apport (€)"], ["duree", "Durée du prêt (années)"], ["taux", "Taux annuel du prêt (%)"], ["assurance", "Assurance annuelle sur capital initial (%)"]]],
   ["Charges annuelles non récupérables", [["taxe", "Taxe foncière (€)"], ["copro", "Copropriété (€)"], ["autres", "Autres charges et entretien (€)"]]]
@@ -13,7 +13,7 @@ const scenarioKeys = sections.flatMap(([, fields]) => fields.map(([field]) => fi
 const sliderConfig = {
   negociation: { max: 99.9, step: 0.1, fixed: true },
   frais: { max: 20, step: 0.1, limit: 100 },
-  agence: { max: 50000, step: 500, limit: 1e12 },
+  agenceTaux: { max: 20, step: 0.1, limit: 100 },
   travaux: { max: 100000, step: 1000, limit: 1e12 },
   chambres: { max: 10, step: 1, limit: 100, min: 1 },
   loyer: { max: 5000, step: 50, limit: 1e12 },
@@ -37,9 +37,11 @@ function showStorageError(message) {
 function validateSaved(data) {
   return data && typeof data === "object" &&
     propertyKeys.every(field => typeof data[field] === "string") &&
+    (data.prixNetConfirme === undefined || typeof data.prixNetConfirme === "boolean") &&
     Array.isArray(data.scenarios) && data.scenarios.length === 3 &&
     data.scenarios.every(s => s && typeof s.nom === "string" && scenarioKeys.every(field =>
-      typeof s[field] === "string" || (field === "agence" && s[field] === undefined)) &&
+      typeof s[field] === "string" || (field === "agenceTaux" && s[field] === undefined)) &&
+      (s.agence === undefined || typeof s.agence === "string") &&
       (s.rendementCible === undefined || typeof s.rendementCible === "string") &&
       (s.typeCible === undefined || ["brut", "net"].includes(s.typeCible)));
 }
@@ -49,12 +51,7 @@ try {
   if (stored !== null) {
     const saved = JSON.parse(stored);
     if (!validateSaved(saved)) throw new Error("format de données inconnu");
-    dossier = saved;
-    for (const scenario of dossier.scenarios) {
-      scenario.agence ??= "0";
-      scenario.rendementCible ??= "8";
-      scenario.typeCible ??= "brut";
-    }
+    dossier = migrerDossier(saved);
   }
 } catch (error) {
   saveAllowed = false;
@@ -85,6 +82,18 @@ for (const field of propertyKeys) {
     }
   });
 }
+
+function updatePriceConfirmation() {
+  document.getElementById("legacy-price-label").hidden = dossier.prixNetConfirme;
+}
+updatePriceConfirmation();
+document.getElementById("legacy-price-confirm").addEventListener("change", event => {
+  dossier.prixNetConfirme = event.currentTarget.checked;
+  updatePriceConfirmation();
+  save();
+  renderResults();
+  renderTarget();
+});
 
 function updateSlider(slider, text, config) {
   const parsed = Number(String(text).trim().replace(",", "."));
@@ -148,8 +157,15 @@ function renderFields() {
     if (title === "Acquisition") {
       const help = document.createElement("p");
       help.className = "help wide";
-      help.textContent = "Les frais d’agence sont ajoutés au prix affiché. S’ils sont déjà inclus dans ce prix, laissez 0 € pour éviter de les compter deux fois.";
+      help.textContent = "Les frais d’agence sont calculés sur le prix net vendeur après négociation et ajoutés au coût. Vérifiez la base des frais d’acquisition avec votre notaire.";
       grid.append(help);
+      const oldFee = dossier.scenarios[activeScenario].agence;
+      if (oldFee !== undefined && !/^0+(?:[.,]0+)?$/.test(oldFee.trim())) {
+        const warning = document.createElement("p");
+        warning.className = "target-warning wide";
+        warning.textContent = `Ancien montant fixe saisi : ${oldFee} €. Vérifiez le prix net vendeur et saisissez le taux d’agence correspondant : il n’est pas converti automatiquement.`;
+        grid.append(warning);
+      }
     }
     fieldset.append(legend, grid);
     container.append(fieldset);
@@ -180,6 +196,8 @@ document.getElementById("copy-scenario").addEventListener("click", () => {
   }
   for (const destination of others) {
     for (const field of [...scenarioKeys, "rendementCible", "typeCible"]) destination[field] = source[field];
+    if (source.agence === undefined) delete destination.agence;
+    else destination.agence = source.agence;
   }
   save();
   renderResults();
@@ -211,7 +229,8 @@ function renderResults() {
   const open = new Set([...container.querySelectorAll("details[open]")].map(item => item.dataset.scenario));
   container.replaceChildren();
   dossier.scenarios.forEach((scenario, index) => {
-    const result = calculer(dossier, scenario);
+    const result = dossier.prixNetConfirme ? calculer(dossier, scenario) :
+      { erreur: "Vérifiez et confirmez le prix net vendeur dans la rubrique Le bien." };
     const article = element("article", "result-item");
     const header = element("div", "result-head");
     header.append(element("span", "result-name", scenario.nom), element("span", "badge", `${scenario.negociation || "0"} % négocié`));
@@ -227,8 +246,8 @@ function renderResults() {
       details.open = open.has(String(index));
       details.append(element("summary", "", "Voir le détail et les projections"));
       const list = element("dl");
-      detail(list, "Prix négocié", money(result.prixNegocie));
-      detail(list, "Frais d’agence en supplément", money(Number(scenario.agence.replace(",", "."))));
+      detail(list, "Prix net vendeur négocié", money(result.prixNegocie));
+      detail(list, "Frais d’agence", money(result.fraisAgence));
       detail(list, "Coût total", money(result.coutTotal));
       detail(list, "Montant emprunté", money(result.emprunt));
       detail(list, "Rendement net avant impôts", percent(result.rendementNet));
@@ -246,7 +265,8 @@ function renderResults() {
 
 function renderTarget() {
   const scenario = dossier.scenarios[activeScenario];
-  const result = calculerObjectif(dossier, scenario);
+  const result = dossier.prixNetConfirme ? calculerObjectif(dossier, scenario) :
+    { erreur: "Vérifiez et confirmez le prix net vendeur dans la rubrique Le bien." };
   const output = document.getElementById("target-result");
   const button = document.getElementById("apply-target");
   const message = document.getElementById("negotiation-message");
@@ -258,12 +278,12 @@ function renderTarget() {
     return;
   }
   const list = element("dl", "target-details");
-  detail(list, "Prix maximum théorique", money(Math.floor(result.prixMaximum)));
-  detail(list, "Prix à viser (au plus le prix affiché)", money(result.prixOffre));
+  detail(list, "Prix net vendeur maximum théorique", money(Math.floor(result.prixMaximum)));
+  detail(list, "Prix net vendeur à viser", money(result.prixOffre));
   detail(list, "Négociation à appliquer", percentPrecise(result.tauxNegociation));
   output.append(list);
   output.append(element("p", "help", result.cibleDejaAtteinte ?
-    "L’objectif est déjà atteint au prix affiché avec ces hypothèses." :
+    "L’objectif est déjà atteint au prix net vendeur saisi avec ces hypothèses." :
     "Prix calculé à partir de vos hypothèses, sans garantie d’acceptation par le vendeur."));
   if (result.apportTropEleve) {
     output.append(element("p", "target-warning", "L’apport dépasse le coût total à ce prix. Réduisez-le avant d’appliquer la négociation."));
@@ -274,7 +294,7 @@ function renderTarget() {
     const works = Number(scenario.travaux.replace(",", "."));
     const budget = works > 0 ? `, y compris les travaux et l’ameublement que j’estime à ${money(works)}` : "";
     document.getElementById("message-text").textContent =
-      `Bonjour, après étude de mon budget prévisionnel${budget}, je souhaiterais vous proposer ${money(result.prixOffre)} pour ce bien. Cette proposition reste à discuter et sous réserve de vérification des informations. Qu’en pensez-vous ?`;
+      `Bonjour, après étude de mon budget prévisionnel${budget}, je souhaiterais vous proposer ${money(result.prixOffre)} net vendeur pour ce bien, hors frais d’agence. Cette proposition reste à discuter et sous réserve de vérification des informations. Qu’en pensez-vous ?`;
     message.hidden = false;
   }
 }
@@ -299,6 +319,7 @@ targetType.addEventListener("change", () => {
 });
 document.getElementById("apply-target").addEventListener("click", () => {
   const scenario = dossier.scenarios[activeScenario];
+  if (!dossier.prixNetConfirme) return;
   const result = calculerObjectif(dossier, scenario);
   if (result.erreur || result.apportTropEleve) return;
   scenario.negociation = String(result.tauxNegociation);
@@ -308,7 +329,7 @@ document.getElementById("apply-target").addEventListener("click", () => {
 });
 
 function proposeImport(data, warning = "") {
-  const labels = { titre: "Titre", ville: "Ville", surface: "Surface (m²)", prix: "Prix (€)" };
+  const labels = { titre: "Titre", ville: "Ville", surface: "Surface (m²)", prix: "Prix détecté (€ ; net vendeur à vérifier)" };
   const fields = Object.keys(labels).filter(field => data[field] !== null && data[field] !== undefined && data[field] !== "");
   const message = document.getElementById("import-message");
   if (!fields.length) {
@@ -318,6 +339,10 @@ function proposeImport(data, warning = "") {
     return;
   }
   preview = Object.fromEntries(fields.map(field => [field, String(data[field])]));
+  const confirmation = document.getElementById("confirm-net");
+  confirmation.checked = false;
+  document.getElementById("confirm-net-label").hidden = !("prix" in preview);
+  document.getElementById("apply-import").disabled = "prix" in preview;
   document.getElementById("preview-text").textContent =
     fields.map(field => `${labels[field]} : ${preview[field]}`).join("\n") +
     "\nCes champs remplaceront les valeurs existantes. Vérifiez-les avant d’appliquer.";
@@ -325,11 +350,19 @@ function proposeImport(data, warning = "") {
   document.getElementById("preview").hidden = false;
 }
 
+document.getElementById("confirm-net").addEventListener("change", event => {
+  document.getElementById("apply-import").disabled = !event.currentTarget.checked;
+});
 document.getElementById("apply-import").addEventListener("click", () => {
-  if (!preview) return;
+  if (!preview || ("prix" in preview && !document.getElementById("confirm-net").checked)) return;
   for (const [field, value] of Object.entries(preview)) {
     dossier[field] = value;
     document.getElementById(field).value = value;
+  }
+  if ("prix" in preview) {
+    dossier.prixNetConfirme = true;
+    document.getElementById("legacy-price-confirm").checked = true;
+    updatePriceConfirmation();
   }
   preview = null;
   document.getElementById("preview").hidden = true;

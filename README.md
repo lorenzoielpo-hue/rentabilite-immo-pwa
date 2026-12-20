@@ -27,13 +27,15 @@ Les données sont enregistrées dans le stockage local du navigateur : pas de sy
 
 ## Mettre un projet de côté
 
-Dans **Mes projets sauvegardés**, saisir un nom puis toucher **Sauvegarder le projet actuel**. Le bien et ses trois scénarios sont enregistrés ensemble. Pour revenir plus tard à une sauvegarde, la sélectionner puis toucher **Ouvrir** : après confirmation, elle remplace le projet affiché. Sauvegarder d'abord ce dernier si vous souhaitez le conserver.
+Dans **Mes projets sauvegardés**, saisir un nom puis toucher **Sauvegarder le projet actuel**. Le bien et ses trois scénarios sont enregistrés ensemble. Sélectionner une sauvegarde la charge immédiatement ; choisir **Nouveau projet** réinitialise le bien et les scénarios avec leurs hypothèses initiales. Une confirmation protège les modifications non sauvegardées dans un projet nommé. Sauvegarder le projet actuel avant de le remplacer pour le conserver. Le bouton **Réinitialiser tout le projet** permet également de repartir de zéro.
 
-Le projet affiché est enregistré automatiquement, mais une sauvegarde nommée est une copie : pour y conserver les modifications ultérieures, la sauvegarder à nouveau sous le même nom et confirmer son remplacement. Le bouton **Supprimer** efface uniquement la sauvegarde sélectionnée, après confirmation. La réinitialisation du projet affiché ne supprime pas les sauvegardes nommées.
+Le projet affiché est enregistré automatiquement, mais une sauvegarde nommée est une copie : pour y conserver les modifications ultérieures, la sauvegarder à nouveau sous le même nom et confirmer son remplacement. Après un rechargement, le projet actif est restauré sous « Projet actuel », sans sélectionner automatiquement une sauvegarde nommée. Le bouton **Supprimer** efface uniquement la sauvegarde sélectionnée, après confirmation. La réinitialisation du projet affiché ne supprime pas les sauvegardes nommées.
 
 Les sauvegardes restent sur le même appareil et dans le même espace de stockage (Safari ou application ajoutée à l'écran d'accueil). Elles ne sont ni synchronisées ni exportées : les supprimer, effacer les données de navigation ou supprimer l'application peut les faire disparaître. Conserver séparément les informations importantes.
 
 Pour une ancienne simulation, confirmer que le prix enregistré est bien net vendeur. Les anciens frais d'agence non nuls, saisis en euros, restent affichés pour référence : renseigner leur taux dans chaque scénario avant de calculer. Ils ne sont pas convertis automatiquement.
+
+Les champs numériques vides valent zéro, sans modifier la saisie affichée. Certains calculs exigent néanmoins une valeur positive : prix pour les rendements, durée pour un emprunt ou une base amortissable, et rendement cible pour calculer le prix maximum. Une valeur non numérique ou incohérente reste signalée. Pour un ancien montant d'agence non converti, saisir explicitement le taux, y compris zéro si souhaité.
 
 ## Hypothèses et limites
 

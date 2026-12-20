@@ -50,15 +50,16 @@ export function calculerAvance(dossier, scenario) {
   }
   const { pno, comptable, partTerrain, dureeAmortissement, travauxAmortissables, dureeTravaux } = values;
   if (partTerrain > 100) return { erreur: "La part du terrain ne peut pas dépasser 100 %." };
-  if (![dureeAmortissement, dureeTravaux].every(value => Number.isInteger(value) && value >= 1 && value <= 100)) {
-    return { erreur: "Les durées d’amortissement doivent être entières, entre 1 et 100 ans." };
+  if (![dureeAmortissement, dureeTravaux].every(value => Number.isInteger(value) && value >= 0 && value <= 100) ||
+      (partTerrain < 100 && dureeAmortissement === 0) || (travauxAmortissables > 0 && dureeTravaux === 0)) {
+    return { erreur: "Chaque durée d’amortissement doit être entière, de 0 à 100 ans, et positive si sa base est amortissable." };
   }
   if (travauxAmortissables > nombre(scenario.travaux)) {
     return { erreur: "La base amortissable des travaux ne peut pas dépasser le montant des travaux et de l’ameublement saisi." };
   }
   if (!["oui", "non"].includes(scenario.tauxReduit)) return { erreur: "Précisez l’éligibilité au taux réduit d’IS." };
-  const amortissement = base.prixNegocie * (1 - partTerrain / 100) / dureeAmortissement +
-    travauxAmortissables / dureeTravaux;
+  const amortissement = (dureeAmortissement ? base.prixNegocie * (1 - partTerrain / 100) / dureeAmortissement : 0) +
+    (dureeTravaux ? travauxAmortissables / dureeTravaux : 0);
   const interets = Math.max(0, base.mensualiteHorsAssurance * 12 - (base.emprunt - base.capitalRestant(1)));
   const assuranceEmprunt = base.assuranceMensuelle * 12;
   const charges = nombre(scenario.taxe) + nombre(scenario.copro) + nombre(scenario.autres) + pno + comptable;
@@ -108,6 +109,7 @@ export function calculerObjectif(dossier, scenario) {
 
 function nombre(value) {
   const text = String(value).trim().replace(",", ".");
+  if (text === "") return 0;
   if (!/^\d+(?:\.\d+)?$/.test(text)) return NaN;
   return Number(text);
 }
@@ -116,6 +118,9 @@ export function calculer(dossier, scenario) {
   const fields = ["prix", "negociation", "vacance", "chambres", "loyer", "travaux",
     "frais", "agenceTaux", "apport", "duree", "taux", "assurance", "taxe", "copro", "autres"];
   const values = Object.fromEntries(fields.map(key => [key, nombre(key === "prix" ? dossier.prix : scenario[key])]));
+  if (scenario.agence !== undefined && !/^0+(?:[.,]0+)?$/.test(scenario.agence.trim()) && !String(scenario.agenceTaux ?? "").trim()) {
+    return { erreur: "Renseignez le taux correspondant aux anciens frais d’agence en euros, ou saisissez explicitement 0." };
+  }
   if (fields.some(key => !Number.isFinite(values[key]) || values[key] < 0)) {
     return { erreur: "Renseignez tous les montants et taux avec des nombres positifs ou nuls." };
   }
@@ -124,11 +129,11 @@ export function calculer(dossier, scenario) {
   if (negociation >= 100 || vacance > 100 || frais > 100 || agenceTaux > 100 || taux > 100 || assurance > 100) {
     return { erreur: "Vérifiez les pourcentages : la négociation doit être inférieure à 100 %, les autres taux à 100 % maximum." };
   }
-  if (!Number.isInteger(chambres) || chambres < 1 || chambres > 100) {
-    return { erreur: "Le nombre de chambres doit être entier, entre 1 et 100." };
+  if (!Number.isInteger(chambres) || chambres < 0 || chambres > 100) {
+    return { erreur: "Le nombre de chambres doit être entier, entre 0 et 100." };
   }
-  if (!Number.isInteger(duree) || duree < 1 || duree > 50) {
-    return { erreur: "La durée du prêt doit être entière, entre 1 et 50 ans." };
+  if (!Number.isInteger(duree) || duree < 0 || duree > 50) {
+    return { erreur: "La durée du prêt doit être entière, entre 0 et 50 ans." };
   }
   if ([prix, loyer, travaux, apport, taxe, copro, autres].some(value => value > 1e12)) {
     return { erreur: "Chaque montant doit être inférieur ou égal à 1 000 milliards d’euros." };
@@ -139,9 +144,10 @@ export function calculer(dossier, scenario) {
   if (!Number.isFinite(coutTotal) || coutTotal <= 0) return { erreur: "Le coût total doit être supérieur à zéro." };
   if (apport > coutTotal) return { erreur: "L’apport ne peut pas dépasser le coût total." };
   const emprunt = coutTotal - apport;
+  if (emprunt > 0 && duree === 0) return { erreur: "Renseignez une durée positive pour calculer le prêt." };
   const mois = duree * 12;
   const tauxMensuel = taux / 1200;
-  const mensualite = tauxMensuel === 0 ? emprunt / mois :
+  const mensualite = emprunt === 0 ? 0 : tauxMensuel === 0 ? emprunt / mois :
     emprunt * tauxMensuel / -Math.expm1(-mois * Math.log1p(tauxMensuel));
   const assuranceMensuelle = emprunt * assurance / 1200;
   const loyerAnnuel = loyer * chambres * 12;

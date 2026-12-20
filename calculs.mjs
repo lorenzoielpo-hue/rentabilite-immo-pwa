@@ -1,9 +1,20 @@
+export function tauxIndicatif(duree) {
+  const annees = nombre(duree);
+  if (!Number.isInteger(annees) || annees < 1 || annees > 50) return null;
+  return annees <= 15 ? "3.55" : annees <= 20 ? "3.8" : "3.9";
+}
+
+const hypothesesAvancees = () => ({
+  typeBien: "ancien", pno: "150", comptable: "1200", partTerrain: "15",
+  dureeAmortissement: "30", travauxAmortissables: "0", dureeTravaux: "10", tauxReduit: "oui"
+});
+
 export function creerDossier() {
   const scenario = (nom, negociation, vacance) => ({
     nom, negociation: String(negociation), vacance: String(vacance),
     chambres: "1", loyer: "0", travaux: "0", frais: "8", agenceTaux: "0", apport: "0",
-    duree: "20", taux: "3.5", assurance: "0.3", taxe: "0", copro: "0", autres: "0",
-    rendementCible: "8", typeCible: "brut"
+    duree: "20", taux: tauxIndicatif("20"), assurance: "0.3", taxe: "0", copro: "0", autres: "0",
+    rendementCible: "8", typeCible: "brut", ...hypothesesAvancees()
   });
   return {
     url: "", titre: "", ville: "", surface: "", prix: "", prixNetConfirme: true,
@@ -12,20 +23,13 @@ export function creerDossier() {
 }
 
 export function creerDossierVide() {
-  const dossier = creerDossier();
-  dossier.prix = "0";
-  dossier.surface = "0";
-  for (const scenario of dossier.scenarios) {
-    for (const field of Object.keys(scenario)) {
-      if (field !== "nom" && field !== "typeCible") scenario[field] = "0";
-    }
-  }
-  return dossier;
+  return creerDossier();
 }
 
 export function migrerDossier(dossier) {
   dossier.prixNetConfirme ??= !dossier.prix.trim();
   for (const scenario of dossier.scenarios) {
+    for (const [field, value] of Object.entries(hypothesesAvancees())) scenario[field] ??= value;
     if (scenario.agenceTaux === undefined) {
       const oldFee = scenario.agence?.trim().replace(",", ".");
       scenario.agenceTaux = oldFee === undefined || /^0+(?:\.0+)?$/.test(oldFee) ? "0" : "";
@@ -34,6 +38,39 @@ export function migrerDossier(dossier) {
     scenario.typeCible ??= "brut";
   }
   return dossier;
+}
+
+export function calculerAvance(dossier, scenario) {
+  const base = calculer(dossier, scenario);
+  if (base.erreur) return base;
+  const fields = ["pno", "comptable", "partTerrain", "dureeAmortissement", "travauxAmortissables", "dureeTravaux"];
+  const values = Object.fromEntries(fields.map(field => [field, nombre(scenario[field])]));
+  if (fields.some(field => !Number.isFinite(values[field]) || values[field] < 0 || values[field] > 1e12)) {
+    return { erreur: "Renseignez les hypothèses avancées avec des nombres positifs ou nuls (1 000 milliards maximum)." };
+  }
+  const { pno, comptable, partTerrain, dureeAmortissement, travauxAmortissables, dureeTravaux } = values;
+  if (partTerrain > 100) return { erreur: "La part du terrain ne peut pas dépasser 100 %." };
+  if (![dureeAmortissement, dureeTravaux].every(value => Number.isInteger(value) && value >= 1 && value <= 100)) {
+    return { erreur: "Les durées d’amortissement doivent être entières, entre 1 et 100 ans." };
+  }
+  if (travauxAmortissables > nombre(scenario.travaux)) {
+    return { erreur: "La base amortissable des travaux ne peut pas dépasser le montant des travaux et de l’ameublement saisi." };
+  }
+  if (!["oui", "non"].includes(scenario.tauxReduit)) return { erreur: "Précisez l’éligibilité au taux réduit d’IS." };
+  const amortissement = base.prixNegocie * (1 - partTerrain / 100) / dureeAmortissement +
+    travauxAmortissables / dureeTravaux;
+  const interets = Math.max(0, base.mensualiteHorsAssurance * 12 - (base.emprunt - base.capitalRestant(1)));
+  const assuranceEmprunt = base.assuranceMensuelle * 12;
+  const charges = nombre(scenario.taxe) + nombre(scenario.copro) + nombre(scenario.autres) + pno + comptable;
+  const loyers = nombre(scenario.loyer) * nombre(scenario.chambres) * 12 * (1 - nombre(scenario.vacance) / 100);
+  const resultatFiscal = loyers - charges - interets - assuranceEmprunt - amortissement;
+  const benefice = Math.max(0, resultatFiscal);
+  const impot = scenario.tauxReduit === "oui" ?
+    Math.min(benefice, 42500) * 0.15 + Math.max(0, benefice - 42500) * 0.25 : benefice * 0.25;
+  return {
+    loyers, charges, amortissement, interets, assuranceEmprunt, resultatFiscal, impot,
+    cashflow: base.cashflow - (pno + comptable + impot) / 12
+  };
 }
 
 export function calculerObjectif(dossier, scenario) {
@@ -120,7 +157,7 @@ export function calculer(dossier, scenario) {
     prixNegocie, fraisAgence, coutTotal, emprunt,
     rendementBrut: loyerAnnuel / coutTotal * 100,
     rendementNet: revenuNet / coutTotal * 100,
-    mensualite: mensualite + assuranceMensuelle,
+    mensualite: mensualite + assuranceMensuelle, mensualiteHorsAssurance: mensualite, assuranceMensuelle,
     cashflow: revenuNet / 12 - mensualite - assuranceMensuelle,
     cumule: annees => revenuNet * annees - (mensualite + assuranceMensuelle) * Math.min(annees * 12, mois),
     capitalRestant

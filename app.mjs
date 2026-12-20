@@ -1,4 +1,4 @@
-import { creerDossier, creerDossierVide, migrerDossier, calculer, calculerObjectif } from "./calculs.mjs";
+import { creerDossier, creerDossierVide, migrerDossier, calculer, calculerAvance, calculerObjectif, tauxIndicatif } from "./calculs.mjs";
 import { analyserHTML, analyserTexte } from "./annonce.mjs";
 import { lireProjets, enregistrerProjet } from "./projets.mjs";
 
@@ -12,6 +12,7 @@ const sections = [
   ["Charges annuelles non récupérables", [["taxe", "Taxe foncière (€)"], ["copro", "Copropriété (€)"], ["autres", "Autres charges et entretien (€)"]]]
 ];
 const scenarioKeys = sections.flatMap(([, fields]) => fields.map(([field]) => field));
+const advancedKeys = ["typeBien", "pno", "comptable", "partTerrain", "dureeAmortissement", "travauxAmortissables", "dureeTravaux", "tauxReduit"];
 const sliderConfig = {
   negociation: { max: 99.9, step: 0.1, fixed: true },
   frais: { max: 20, step: 0.1, limit: 100 },
@@ -45,6 +46,9 @@ function validateSaved(data) {
     data.scenarios.every(s => s && typeof s.nom === "string" && scenarioKeys.every(field =>
       typeof s[field] === "string" || (field === "agenceTaux" && s[field] === undefined)) &&
       (s.agence === undefined || typeof s.agence === "string") &&
+      advancedKeys.every(field => s[field] === undefined || typeof s[field] === "string") &&
+      (s.typeBien === undefined || ["ancien", "neuf"].includes(s.typeBien)) &&
+      (s.tauxReduit === undefined || ["oui", "non"].includes(s.tauxReduit)) &&
       (s.rendementCible === undefined || typeof s.rendementCible === "string") &&
       (s.typeCible === undefined || ["brut", "net"].includes(s.typeCible)));
 }
@@ -148,6 +152,17 @@ function renderFields() {
       }
       input.addEventListener("input", () => {
         dossier.scenarios[activeScenario][field] = input.value;
+        if (field === "duree") {
+          const taux = tauxIndicatif(input.value);
+          if (taux !== null) {
+            dossier.scenarios[activeScenario].taux = taux;
+            const rateInput = container.querySelector('[data-field="taux"]');
+            if (rateInput) {
+              rateInput.value = taux;
+              updateSlider(container.querySelector('[data-slider="taux"]'), taux, sliderConfig.taux);
+            }
+          }
+        }
         if (slider) updateSlider(slider, input.value, config);
         save();
         renderResults();
@@ -174,10 +189,39 @@ function renderFields() {
     container.append(fieldset);
   }
   const scenario = dossier.scenarios[activeScenario];
+  document.getElementById("type-bien").value = scenario.typeBien;
+  for (const input of document.querySelectorAll("[data-advanced]")) input.value = scenario[input.dataset.advanced];
   document.getElementById("target-value").value = scenario.rendementCible;
   document.getElementById("target-type").value = scenario.typeCible;
   updateSlider(document.getElementById("target-slider"), scenario.rendementCible, { max: 20, step: 0.1, limit: 100 });
   renderTarget();
+}
+
+document.getElementById("type-bien").addEventListener("change", event => {
+  const scenario = dossier.scenarios[activeScenario];
+  scenario.typeBien = event.currentTarget.value;
+  scenario.frais = scenario.typeBien === "neuf" ? "2.5" : "8";
+  save();
+  renderFields();
+  renderResults();
+});
+
+for (const input of document.querySelectorAll("[data-advanced]")) {
+  input.addEventListener(input.tagName === "SELECT" ? "change" : "input", () => {
+    dossier.scenarios[activeScenario][input.dataset.advanced] = input.value;
+    save();
+    renderResults();
+  });
+}
+
+for (const button of document.querySelectorAll("[data-mode]")) {
+  button.addEventListener("click", () => {
+    const advanced = button.dataset.mode === "avancee";
+    for (const tab of document.querySelectorAll("[data-mode]")) tab.setAttribute("aria-pressed", String(tab === button));
+    document.getElementById("advanced-fields").hidden = !advanced;
+    document.getElementById("advanced-results-card").hidden = !advanced;
+    document.querySelector(".results-card:not(#advanced-results-card)").hidden = advanced;
+  });
 }
 
 for (const tab of document.querySelectorAll("[data-scenario]")) {
@@ -198,7 +242,7 @@ document.getElementById("copy-scenario").addEventListener("click", () => {
     return;
   }
   for (const destination of others) {
-    for (const field of [...scenarioKeys, "rendementCible", "typeCible"]) destination[field] = source[field];
+    for (const field of [...scenarioKeys, ...advancedKeys, "rendementCible", "typeCible"]) destination[field] = source[field];
     if (source.agence === undefined) delete destination.agence;
     else destination.agence = source.agence;
   }
@@ -240,7 +284,7 @@ function replaceCurrentProject(nouveauDossier) {
 }
 
 document.getElementById("reset-project").addEventListener("click", () => {
-  if (!window.confirm("Réinitialiser le bien et les trois scénarios ? Les champs seront effacés ou remis à zéro. Les sauvegardes nommées seront conservées. Cette action est irréversible.")) return;
+  if (!window.confirm("Réinitialiser le bien et les trois scénarios ? Le bien sera effacé et les hypothèses initiales rétablies. Les sauvegardes nommées seront conservées. Cette action est irréversible.")) return;
   try {
     replaceCurrentProject(creerDossierVide());
   } catch (error) {
@@ -248,7 +292,7 @@ document.getElementById("reset-project").addEventListener("click", () => {
     return;
   }
   document.getElementById("project-name").value = "";
-  document.getElementById("reset-status").textContent = "Projet réinitialisé. Renseignez à nouveau le prix, les chambres, la durée et votre objectif.";
+  document.getElementById("reset-status").textContent = "Projet réinitialisé avec les hypothèses indicatives. Renseignez le prix et adaptez les valeurs à votre projet.";
 });
 
 function projectsMessage(message, isError = false) {
@@ -393,6 +437,40 @@ function renderResults() {
         detail(list, `Cash-flow cumulé à ${years} an${years > 1 ? "s" : ""}`, money(result.cumule(years)));
         detail(list, `Capital restant à ${years} an${years > 1 ? "s" : ""}`, money(result.capitalRestant(years)));
       }
+      details.append(list);
+      article.append(metrics, details);
+    }
+    container.append(article);
+  });
+  renderAdvancedResults();
+}
+
+function renderAdvancedResults() {
+  const container = document.getElementById("advanced-results");
+  const open = new Set([...container.querySelectorAll("details[open]")].map(item => item.dataset.scenario));
+  container.replaceChildren();
+  dossier.scenarios.forEach((scenario, index) => {
+    const result = dossier.prixNetConfirme ? calculerAvance(dossier, scenario) :
+      { erreur: "Vérifiez et confirmez le prix net vendeur dans la rubrique Le bien." };
+    const article = element("article", "result-item");
+    article.append(element("div", "result-name", scenario.nom));
+    if (result.erreur) {
+      article.append(element("p", "result-error", result.erreur));
+    } else {
+      const metrics = element("div", "metrics");
+      metrics.append(metric("Cash-flow mensuel après IS", money(result.cashflow)), metric("IS estimé annuel", money(result.impot)));
+      const details = element("details", "result-details");
+      details.dataset.scenario = String(index);
+      details.open = open.has(String(index));
+      details.append(element("summary", "", "Voir le détail annuel"));
+      const list = element("dl");
+      detail(list, "Loyers après vacance", money(result.loyers));
+      detail(list, "Charges dont PNO et comptable", money(result.charges));
+      detail(list, "Intérêts du prêt", money(result.interets));
+      detail(list, "Assurance emprunteur", money(result.assuranceEmprunt));
+      detail(list, "Amortissement estimé", money(result.amortissement));
+      detail(list, "Résultat fiscal estimé", money(result.resultatFiscal));
+      detail(list, "IS estimé", money(result.impot));
       details.append(list);
       article.append(metrics, details);
     }

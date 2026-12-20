@@ -11,6 +11,18 @@ export function creerDossier() {
   };
 }
 
+export function creerDossierVide() {
+  const dossier = creerDossier();
+  dossier.prix = "0";
+  dossier.surface = "0";
+  for (const scenario of dossier.scenarios) {
+    for (const field of Object.keys(scenario)) {
+      if (field !== "nom" && field !== "typeCible") scenario[field] = "0";
+    }
+  }
+  return dossier;
+}
+
 export function migrerDossier(dossier) {
   dossier.prixNetConfirme ??= !dossier.prix.trim();
   for (const scenario of dossier.scenarios) {

@@ -1,4 +1,4 @@
-import { creerDossier, migrerDossier, calculer, calculerObjectif } from "./calculs.mjs";
+import { creerDossier, creerDossierVide, migrerDossier, calculer, calculerObjectif } from "./calculs.mjs";
 import { analyserHTML, analyserTexte } from "./annonce.mjs";
 
 const key = "immoclair-dossier-v1";
@@ -15,11 +15,11 @@ const sliderConfig = {
   frais: { max: 20, step: 0.1, limit: 100 },
   agenceTaux: { max: 20, step: 0.1, limit: 100 },
   travaux: { max: 100000, step: 1000, limit: 1e12 },
-  chambres: { max: 10, step: 1, limit: 100, min: 1 },
+  chambres: { max: 10, step: 1, limit: 100 },
   loyer: { max: 5000, step: 50, limit: 1e12 },
   vacance: { max: 100, step: 1, fixed: true },
   apport: { max: 200000, step: 1000, limit: 1e12 },
-  duree: { max: 50, step: 1, fixed: true, min: 1 },
+  duree: { max: 50, step: 1, fixed: true },
   taux: { max: 15, step: 0.1, limit: 100 },
   assurance: { max: 5, step: 0.1, limit: 100 }
 };
@@ -28,6 +28,7 @@ let saveAllowed = true;
 let dossier = creerDossier();
 let activeScenario = 0;
 let preview = null;
+let importController = null;
 
 function showStorageError(message) {
   errorBox.hidden = false;
@@ -173,7 +174,7 @@ function renderFields() {
   const scenario = dossier.scenarios[activeScenario];
   document.getElementById("target-value").value = scenario.rendementCible;
   document.getElementById("target-type").value = scenario.typeCible;
-  updateSlider(document.getElementById("target-slider"), scenario.rendementCible, { min: 0.5, max: 20, step: 0.1, limit: 100 });
+  updateSlider(document.getElementById("target-slider"), scenario.rendementCible, { max: 20, step: 0.1, limit: 100 });
   renderTarget();
 }
 
@@ -202,6 +203,46 @@ document.getElementById("copy-scenario").addEventListener("click", () => {
   save();
   renderResults();
   document.getElementById("copy-status").textContent = `Hypothèses de ${source.nom} copiées dans ${others.map(s => s.nom).join(" et ")}. Vous pouvez maintenant les modifier séparément.`;
+});
+
+document.getElementById("reset-project").addEventListener("click", () => {
+  if (!window.confirm("Réinitialiser le bien et les trois scénarios ? Les champs seront effacés ou remis à zéro. Cette action est irréversible.")) return;
+  const nouveauDossier = creerDossierVide();
+  try {
+    localStorage.setItem(key, JSON.stringify(nouveauDossier));
+  } catch (error) {
+    showStorageError(`Réinitialisation impossible : ${error.message}. Le projet existant a été conservé.`);
+    return;
+  }
+  if (importController) {
+    const controller = importController;
+    importController = null;
+    controller.abort();
+  }
+  saveAllowed = true;
+  errorBox.hidden = true;
+  errorBox.textContent = "";
+  dossier = nouveauDossier;
+  activeScenario = 0;
+  preview = null;
+  for (const field of propertyKeys) document.getElementById(field).value = dossier[field];
+  document.getElementById("listing-text").value = "";
+  document.getElementById("preview").hidden = true;
+  document.getElementById("preview-text").textContent = "";
+  document.getElementById("confirm-net").checked = false;
+  document.getElementById("confirm-net-label").hidden = true;
+  document.getElementById("legacy-price-confirm").checked = false;
+  document.getElementById("import-message").textContent = "";
+  document.getElementById("copy-status").textContent = "";
+  document.getElementById("import-url").disabled = false;
+  for (const tab of document.querySelectorAll(".tabs [data-scenario]")) {
+    tab.setAttribute("aria-pressed", String(tab.dataset.scenario === "0"));
+  }
+  updatePriceConfirmation();
+  updateSlider(priceSlider, dossier.prix, priceConfig);
+  renderFields();
+  renderResults();
+  document.getElementById("reset-status").textContent = "Projet réinitialisé. Renseignez à nouveau le prix, les chambres, la durée et votre objectif.";
 });
 
 const money = value => new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(value);
@@ -304,7 +345,7 @@ const targetSlider = document.getElementById("target-slider");
 const targetType = document.getElementById("target-type");
 targetValue.addEventListener("input", () => {
   dossier.scenarios[activeScenario].rendementCible = targetValue.value;
-  updateSlider(targetSlider, targetValue.value, { min: 0.5, max: 20, step: 0.1, limit: 100 });
+  updateSlider(targetSlider, targetValue.value, { max: 20, step: 0.1, limit: 100 });
   save();
   renderTarget();
 });
@@ -400,6 +441,7 @@ document.getElementById("import-url").addEventListener("click", async event => {
   document.getElementById("preview").hidden = true;
   preview = null;
   const controller = new AbortController();
+  importController = controller;
   const timer = setTimeout(() => controller.abort(), 15000);
   try {
     const response = await fetch(url.href, { mode: "cors", credentials: "omit", signal: controller.signal });
@@ -410,15 +452,20 @@ document.getElementById("import-url").addEventListener("click", async event => {
     if (Number(response.headers.get("content-length")) > 5_000_000) throw new Error("La page est trop volumineuse.");
     const html = await response.text();
     if (html.length > 5_000_000) throw new Error("La page est trop volumineuse.");
+    if (importController !== controller) return;
     if (dossier.url.trim() !== address) throw new Error("Le lien a changé pendant la lecture. Relancez l’import.");
     proposeImport(analyserHTML(html));
   } catch (error) {
+    if (importController !== controller) return;
     message.textContent = error.name === "TypeError" ?
       "Lecture bloquée ou indisponible : ce site peut interdire l’accès depuis un navigateur. Collez le texte de l’annonce ou saisissez les données." :
       error.name === "AbortError" ? "La lecture a expiré. Essayez de coller le texte de l’annonce." : error.message;
   } finally {
     clearTimeout(timer);
-    button.disabled = false;
+    if (importController === controller) {
+      importController = null;
+      button.disabled = false;
+    }
   }
 });
 

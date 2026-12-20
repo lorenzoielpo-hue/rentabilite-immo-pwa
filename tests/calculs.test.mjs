@@ -1,11 +1,28 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { creerDossier, migrerDossier, calculer, calculerObjectif } from "../calculs.mjs";
+import { creerDossier, creerDossierVide, migrerDossier, calculer, calculerObjectif } from "../calculs.mjs";
 import { analyserTexte } from "../annonce.mjs";
 
 function close(actual, expected) {
   assert.ok(Math.abs(actual - expected) < 0.01, `${actual} != ${expected}`);
 }
+
+test("un projet réinitialisé efface le bien et met à zéro les trois scénarios", () => {
+  const dossier = creerDossierVide();
+  assert.equal(dossier.prix, "0");
+  assert.equal(dossier.surface, "0");
+  assert.equal(dossier.url, "");
+  assert.equal(dossier.titre, "");
+  assert.equal(dossier.ville, "");
+  assert.deepEqual(dossier.scenarios.map(s => s.nom), ["Prudent", "Central", "Optimiste"]);
+  for (const scenario of dossier.scenarios) {
+    for (const [field, value] of Object.entries(scenario)) {
+      if (field !== "nom" && field !== "typeCible") assert.equal(value, "0", field);
+    }
+    assert.equal(scenario.typeCible, "brut");
+    assert.ok(calculer(dossier, scenario).erreur);
+  }
+});
 
 test("les anciennes simulations demandent confirmation et conservent les montants d’agence", () => {
   const dossier = creerDossier();

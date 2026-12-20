@@ -1,6 +1,6 @@
 # Immo Clair
 
-Application web installable pour comparer trois scénarios de location meublée ou de colocation en France. Aucun compte n'est nécessaire pour l'utiliser. Un seul bien est enregistré localement, avec ses trois scénarios.
+Application web installable pour comparer trois scénarios de location meublée ou de colocation en France. Aucun compte n'est nécessaire pour l'utiliser. Un projet actif et plusieurs sauvegardes nommées sont enregistrés localement, chacun avec ses trois scénarios.
 
 ## Utilisation sur iPhone et iPad
 
@@ -23,6 +23,14 @@ Les données sont enregistrées dans le stockage local du navigateur : pas de sy
 7. Si une négociation est nécessaire, un message modifiable à copier est proposé à partir des hypothèses saisies. Il est généré localement, sans IA ni analyse du marché. Vérifier les montants et adapter le texte avant de l'envoyer.
 8. Pour réutiliser toutes les hypothèses du scénario sélectionné, y compris les frais d'agence et l'objectif de rendement, choisir **Copier vers les deux autres scénarios** puis confirmer. Les données existantes des deux autres scénarios sont remplacées, mais leurs noms sont conservés. Vous pouvez ensuite les modifier indépendamment ; le bien reste commun aux trois scénarios.
 9. Pour repartir de zéro, choisir **Réinitialiser tout le projet** puis confirmer. Les informations du bien sont effacées et les valeurs numériques des trois scénarios sont mises à zéro sur cet appareil. Cette action est irréversible. Il faut notamment renseigner un prix positif, au moins une chambre, une durée de prêt et un rendement cible valides avant d'obtenir les calculs correspondants.
+
+## Mettre un projet de côté
+
+Dans **Mes projets sauvegardés**, saisir un nom puis toucher **Sauvegarder le projet actuel**. Le bien et ses trois scénarios sont enregistrés ensemble. Pour revenir plus tard à une sauvegarde, la sélectionner puis toucher **Ouvrir** : après confirmation, elle remplace le projet affiché. Sauvegarder d'abord ce dernier si vous souhaitez le conserver.
+
+Le projet affiché est enregistré automatiquement, mais une sauvegarde nommée est une copie : pour y conserver les modifications ultérieures, la sauvegarder à nouveau sous le même nom et confirmer son remplacement. Le bouton **Supprimer** efface uniquement la sauvegarde sélectionnée, après confirmation. La réinitialisation du projet affiché ne supprime pas les sauvegardes nommées.
+
+Les sauvegardes restent sur le même appareil et dans le même espace de stockage (Safari ou application ajoutée à l'écran d'accueil). Elles ne sont ni synchronisées ni exportées : les supprimer, effacer les données de navigation ou supprimer l'application peut les faire disparaître. Conserver séparément les informations importantes.
 
 Pour une ancienne simulation, confirmer que le prix enregistré est bien net vendeur. Les anciens frais d'agence non nuls, saisis en euros, restent affichés pour référence : renseigner leur taux dans chaque scénario avant de calculer. Ils ne sont pas convertis automatiquement.
 

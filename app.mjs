@@ -1,7 +1,9 @@
 import { creerDossier, creerDossierVide, migrerDossier, calculer, calculerObjectif } from "./calculs.mjs";
 import { analyserHTML, analyserTexte } from "./annonce.mjs";
+import { lireProjets, enregistrerProjet } from "./projets.mjs";
 
 const key = "immoclair-dossier-v1";
+const projectsKey = "immoclair-projets-v1";
 const propertyKeys = ["url", "titre", "ville", "surface", "prix"];
 const sections = [
   ["Acquisition", [["negociation", "Négociation (%)"], ["frais", "Frais d’acquisition (%)"], ["agenceTaux", "Frais d’agence (% du net vendeur)"], ["travaux", "Travaux et ameublement (€)"]]],
@@ -205,15 +207,8 @@ document.getElementById("copy-scenario").addEventListener("click", () => {
   document.getElementById("copy-status").textContent = `Hypothèses de ${source.nom} copiées dans ${others.map(s => s.nom).join(" et ")}. Vous pouvez maintenant les modifier séparément.`;
 });
 
-document.getElementById("reset-project").addEventListener("click", () => {
-  if (!window.confirm("Réinitialiser le bien et les trois scénarios ? Les champs seront effacés ou remis à zéro. Cette action est irréversible.")) return;
-  const nouveauDossier = creerDossierVide();
-  try {
-    localStorage.setItem(key, JSON.stringify(nouveauDossier));
-  } catch (error) {
-    showStorageError(`Réinitialisation impossible : ${error.message}. Le projet existant a été conservé.`);
-    return;
-  }
+function replaceCurrentProject(nouveauDossier) {
+  localStorage.setItem(key, JSON.stringify(nouveauDossier));
   if (importController) {
     const controller = importController;
     importController = null;
@@ -231,7 +226,7 @@ document.getElementById("reset-project").addEventListener("click", () => {
   document.getElementById("preview-text").textContent = "";
   document.getElementById("confirm-net").checked = false;
   document.getElementById("confirm-net-label").hidden = true;
-  document.getElementById("legacy-price-confirm").checked = false;
+  document.getElementById("legacy-price-confirm").checked = dossier.prixNetConfirme;
   document.getElementById("import-message").textContent = "";
   document.getElementById("copy-status").textContent = "";
   document.getElementById("import-url").disabled = false;
@@ -242,7 +237,108 @@ document.getElementById("reset-project").addEventListener("click", () => {
   updateSlider(priceSlider, dossier.prix, priceConfig);
   renderFields();
   renderResults();
+}
+
+document.getElementById("reset-project").addEventListener("click", () => {
+  if (!window.confirm("Réinitialiser le bien et les trois scénarios ? Les champs seront effacés ou remis à zéro. Les sauvegardes nommées seront conservées. Cette action est irréversible.")) return;
+  try {
+    replaceCurrentProject(creerDossierVide());
+  } catch (error) {
+    showStorageError(`Réinitialisation impossible : ${error.message}. Le projet existant a été conservé.`);
+    return;
+  }
+  document.getElementById("project-name").value = "";
   document.getElementById("reset-status").textContent = "Projet réinitialisé. Renseignez à nouveau le prix, les chambres, la durée et votre objectif.";
+});
+
+function projectsMessage(message, isError = false) {
+  const status = document.getElementById("projects-status");
+  status.textContent = message;
+  status.classList.toggle("error-text", isError);
+}
+
+function readProjects() {
+  return lireProjets(localStorage, projectsKey, validateSaved);
+}
+
+function renderProjects(projects, selected = "") {
+  const select = document.getElementById("saved-projects");
+  select.replaceChildren(new Option("Sélectionner un projet", ""));
+  for (const project of projects) {
+    const date = new Date(project.date).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" });
+    select.add(new Option(`${project.nom} — ${date}`, project.nom));
+  }
+  select.value = projects.some(project => project.nom === selected) ? selected : "";
+  document.getElementById("open-project").disabled = !select.value;
+  document.getElementById("delete-project").disabled = !select.value;
+}
+
+try {
+  renderProjects(readProjects());
+} catch (error) {
+  projectsMessage(`Impossible de lire les sauvegardes (${error.message}). Elles sont conservées et ne seront pas modifiées.`, true);
+}
+
+document.getElementById("saved-projects").addEventListener("change", event => {
+  document.getElementById("open-project").disabled = !event.currentTarget.value;
+  document.getElementById("delete-project").disabled = !event.currentTarget.value;
+});
+
+document.getElementById("save-project").addEventListener("click", () => {
+  const nom = document.getElementById("project-name").value.trim();
+  if (!nom) {
+    projectsMessage("Saisissez un nom pour cette sauvegarde.", true);
+    return;
+  }
+  if (!saveAllowed) {
+    projectsMessage("Le projet actuel n’a pas pu être chargé ; sa sauvegarde est impossible.", true);
+    return;
+  }
+  try {
+    const projects = readProjects();
+    const index = projects.findIndex(project => project.nom === nom);
+    if (index !== -1 && !window.confirm(`Remplacer la sauvegarde « ${nom} » par le projet actuel ? Cette action est irréversible.`)) return;
+    const updated = enregistrerProjet(projects, nom, dossier, new Date().toISOString());
+    localStorage.setItem(projectsKey, JSON.stringify(updated));
+    renderProjects(updated, nom);
+    projectsMessage(`Projet « ${nom} » sauvegardé sur cet appareil.`);
+  } catch (error) {
+    projectsMessage(`Sauvegarde impossible (${error.message}). Les sauvegardes existantes sont conservées.`, true);
+  }
+});
+
+document.getElementById("open-project").addEventListener("click", () => {
+  const nom = document.getElementById("saved-projects").value;
+  if (!nom) return;
+  try {
+    const projects = readProjects();
+    const project = projects.find(item => item.nom === nom);
+    if (!project) throw new Error("projet introuvable");
+    if (!window.confirm(`Ouvrir « ${nom} » et remplacer le projet actuel ? Sauvegardez d’abord le projet actuel si vous souhaitez le conserver.`)) return;
+    replaceCurrentProject(migrerDossier(JSON.parse(JSON.stringify(project.dossier))));
+    document.getElementById("project-name").value = nom;
+    document.getElementById("reset-status").textContent = "";
+    renderProjects(projects, nom);
+    projectsMessage(`Projet « ${nom} » ouvert. Pour conserver vos modifications, sauvegardez-le à nouveau.`);
+  } catch (error) {
+    projectsMessage(`Ouverture impossible (${error.message}). Le projet actuel est conservé.`, true);
+  }
+});
+
+document.getElementById("delete-project").addEventListener("click", () => {
+  const nom = document.getElementById("saved-projects").value;
+  if (!nom) return;
+  try {
+    const projects = readProjects();
+    if (!projects.some(project => project.nom === nom)) throw new Error("projet introuvable");
+    if (!window.confirm(`Supprimer la sauvegarde « ${nom} » ? Le projet actuellement affiché ne sera pas modifié.`)) return;
+    const remaining = projects.filter(project => project.nom !== nom);
+    localStorage.setItem(projectsKey, JSON.stringify(remaining));
+    renderProjects(remaining);
+    projectsMessage(`Sauvegarde « ${nom} » supprimée.`);
+  } catch (error) {
+    projectsMessage(`Suppression impossible (${error.message}). Les sauvegardes existantes sont conservées.`, true);
+  }
 });
 
 const money = value => new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(value);

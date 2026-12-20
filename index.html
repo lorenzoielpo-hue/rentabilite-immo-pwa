@@ -34,6 +34,17 @@
     <div id="offline-status" class="status" role="status">Préparation du mode hors ligne…</div>
     <div class="workspace">
       <div class="left-column">
+        <section class="card" aria-labelledby="projects-title">
+          <div class="section-title"><span class="number" aria-hidden="true">⌂</span><div><h2 id="projects-title">Mes projets sauvegardés</h2><p>Retrouvez vos simulations sur cet appareil</p></div></div>
+          <div class="fields">
+            <label class="wide">Nom de la sauvegarde <input id="project-name" type="text" maxlength="80" placeholder="Ex. Appartement à Lyon"></label>
+            <div class="wide"><button id="save-project" type="button" class="primary">Sauvegarder le projet actuel</button></div>
+            <label class="wide">Projets sauvegardés <select id="saved-projects"><option value="">Aucun projet sélectionné</option></select></label>
+            <div class="button-row wide"><button id="open-project" type="button" class="secondary" disabled>Ouvrir</button><button id="delete-project" type="button" class="secondary" disabled>Supprimer</button></div>
+            <p class="help wide">Sauvegardes locales uniquement, sans synchronisation. Les supprimer ou effacer les données du navigateur peut les faire disparaître.</p>
+            <p id="projects-status" class="wide project-status" role="status"></p>
+          </div>
+        </section>
         <section class="card">
           <div class="section-title"><span class="number">01</span><div><h2>Le bien</h2><p>Les informations de votre annonce</p></div></div>
           <div class="reset-panel">
@@ -108,7 +119,7 @@
         </section>
       </div>
     </div>
-    <footer>Immo Clair · Un seul bien enregistré sur cet appareil · Aucune synchronisation</footer>
+    <footer>Immo Clair · Projets enregistrés sur cet appareil · Aucune synchronisation</footer>
   </main>
   <script type="module" src="./app.mjs"></script>
 </body>

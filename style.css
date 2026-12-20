@@ -53,6 +53,9 @@ summary { cursor: pointer; font-weight: 700; }
 .preview p { white-space: pre-line; line-height: 1.5; }
 #import-message { color: #805c2f; font-size: 13px; line-height: 1.5; }
 #import-message:empty { display: none; }
+.project-status { color: #326d58; font-size: 13px; line-height: 1.5; margin: 0; }
+.project-status:empty { display: none; }
+.project-status.error-text { color: #984832; }
 .tabs { display: flex; padding: 4px; background: #f0f5f0; border-radius: 10px; gap: 4px; }
 .tabs button { flex: 1; padding: 9px 5px; border: 0; background: transparent; color: #82948a; font-size: 12px; }
 .tabs button[aria-pressed="true"] { background: white; color: #29674f; box-shadow: 0 2px 6px #1f4a3110; }

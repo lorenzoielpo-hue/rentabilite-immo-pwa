@@ -78,9 +78,38 @@ test("barème IS, déficit et validations des hypothèses avancées", () => {
   scenario.loyer = "0";
   scenario.comptable = "1000";
   assert.equal(calculerAvance(dossier, scenario).impot, 0);
-  for (const [field, value] of [["partTerrain", "101"], ["dureeTravaux", "0"], ["pno", "-1"], ["travauxAmortissables", "1"], ["tauxReduit", "inconnu"]]) {
+  for (const [field, value] of [["partTerrain", "101"], ["pno", "-1"], ["travauxAmortissables", "1"], ["tauxReduit", "inconnu"]]) {
     assert.ok(calculerAvance(dossier, { ...scenario, [field]: value }).erreur, field);
   }
+});
+
+test("les champs numériques vides ou ne contenant que des espaces valent zéro", () => {
+  const dossier = creerDossier();
+  dossier.prix = "120000";
+  const scenario = Object.assign(dossier.scenarios[0], {
+    frais: "", agenceTaux: " ", taux: "", assurance: "", negociation: "", vacance: "",
+    travaux: "", taxe: "", copro: "", autres: "", apport: "", loyer: "1000",
+    pno: "", comptable: "", travauxAmortissables: "", dureeTravaux: ""
+  });
+  const result = calculer(dossier, scenario);
+  close(result.coutTotal, 120000);
+  close(result.mensualite, 500);
+  close(calculerAvance(dossier, scenario).charges, 0);
+  assert.equal(calculerObjectif(dossier, { ...scenario, rendementCible: "" }).erreur.includes("cible"), true);
+  close(calculer(dossier, { ...scenario, chambres: "" }).rendementBrut, 0);
+  assert.ok(calculer(dossier, { ...scenario, taux: "abc" }).erreur);
+});
+
+test("zéro reste invalide pour un diviseur nécessaire mais pas pour un financement comptant", () => {
+  const dossier = creerDossier();
+  dossier.prix = "120000";
+  const scenario = Object.assign(dossier.scenarios[0], { frais: "0", apport: "120000", duree: "" });
+  close(calculer(dossier, scenario).mensualite, 0);
+  assert.ok(calculer(dossier, { ...scenario, apport: "0" }).erreur);
+  assert.ok(calculer({ ...dossier, prix: "" }, scenario).erreur);
+  assert.ok(calculerAvance(dossier, { ...scenario, dureeAmortissement: "" }).erreur);
+  close(calculerAvance(dossier, { ...scenario, partTerrain: "100", dureeAmortissement: "", dureeTravaux: "" }).amortissement, 0);
+  assert.ok(calculerAvance(dossier, { ...scenario, travaux: "100", travauxAmortissables: "100", dureeTravaux: "" }).erreur);
 });
 
 test("les anciennes simulations demandent confirmation et conservent les montants d’agence", () => {
@@ -154,7 +183,7 @@ test("les frais d’agence sont calculés sur le prix net vendeur négocié", ()
   close(result.emprunt, 183400);
   close(result.rendementBrut, 18000 / 203400 * 100);
   assert.ok(result.mensualite > calculer(dossier, { ...scenario, agenceTaux: "0" }).mensualite);
-  for (const taux of ["-1", "101", ""]) assert.ok(calculer(dossier, { ...scenario, agenceTaux: taux }).erreur);
+  for (const taux of ["-1", "101"]) assert.ok(calculer(dossier, { ...scenario, agenceTaux: taux }).erreur);
 });
 
 test("les hypothèses incohérentes ne produisent pas de calcul", () => {

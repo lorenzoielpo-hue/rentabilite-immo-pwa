@@ -43,9 +43,9 @@
           <div class="fields">
             <label class="wide">Nom de la sauvegarde <input id="project-name" type="text" maxlength="80" placeholder="Ex. Appartement à Lyon"></label>
             <div class="wide"><button id="save-project" type="button" class="primary">Sauvegarder le projet actuel</button></div>
-            <label class="wide">Projets sauvegardés <select id="saved-projects"><option value="">Aucun projet sélectionné</option></select></label>
-            <div class="button-row wide"><button id="open-project" type="button" class="secondary" disabled>Ouvrir</button><button id="delete-project" type="button" class="secondary" disabled>Supprimer</button></div>
-            <p class="help wide">Sauvegardes locales uniquement, sans synchronisation. Les supprimer ou effacer les données du navigateur peut les faire disparaître.</p>
+            <label class="wide">Projet <select id="saved-projects"><option value="">Nouveau projet</option><option value=" " hidden>Projet actuel</option></select></label>
+            <div class="button-row wide"><button id="delete-project" type="button" class="secondary" disabled>Supprimer</button></div>
+            <p class="help wide">La sélection charge le projet. Sauvegardez vos modifications avant de changer de projet. Données locales uniquement, sans synchronisation.</p>
             <p id="projects-status" class="wide project-status" role="status"></p>
           </div>
         </section>
@@ -80,6 +80,7 @@
         </section>
         <section class="card">
           <div class="section-title"><span class="number">02</span><div><h2>Les hypothèses</h2><p>Un scénario, plusieurs possibilités</p></div></div>
+          <p class="help empty-help">Les champs numériques vides valent zéro. Un prix et des durées positifs restent nécessaires lorsqu’ils servent au calcul.</p>
           <div class="tabs" role="group" aria-label="Choisir le scénario">
             <button type="button" data-scenario="0" aria-pressed="true">Prudent</button>
             <button type="button" data-scenario="1" aria-pressed="false">Central</button>

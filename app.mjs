@@ -4,6 +4,7 @@ import { lireProjets, enregistrerProjet } from "./projets.mjs";
 
 const key = "immoclair-dossier-v1";
 const projectsKey = "immoclair-projets-v1";
+const currentProjectOption = " ";
 const propertyKeys = ["url", "titre", "ville", "surface", "prix"];
 const sections = [
   ["Acquisition", [["negociation", "Négociation (%)"], ["frais", "Frais d’acquisition (%)"], ["agenceTaux", "Frais d’agence (% du net vendeur)"], ["travaux", "Travaux et ameublement (€)"]]],
@@ -32,6 +33,8 @@ let dossier = creerDossier();
 let activeScenario = 0;
 let preview = null;
 let importController = null;
+let selectedProject = "";
+let projectBaseline = JSON.stringify(creerDossier());
 
 function showStorageError(message) {
   errorBox.hidden = false;
@@ -69,6 +72,10 @@ function save() {
   if (!saveAllowed) return;
   try {
     localStorage.setItem(key, JSON.stringify(dossier));
+    if (selectedProject === "") {
+      selectedProject = currentProjectOption;
+      document.getElementById("saved-projects").value = selectedProject;
+    }
     errorBox.hidden = true;
     errorBox.textContent = "";
   } catch (error) {
@@ -292,6 +299,11 @@ document.getElementById("reset-project").addEventListener("click", () => {
     return;
   }
   document.getElementById("project-name").value = "";
+  document.getElementById("saved-projects").value = "";
+  document.getElementById("delete-project").disabled = true;
+  selectedProject = "";
+  projectBaseline = JSON.stringify(dossier);
+  projectsMessage("");
   document.getElementById("reset-status").textContent = "Projet réinitialisé avec les hypothèses indicatives. Renseignez le prix et adaptez les valeurs à votre projet.";
 });
 
@@ -307,25 +319,54 @@ function readProjects() {
 
 function renderProjects(projects, selected = "") {
   const select = document.getElementById("saved-projects");
-  select.replaceChildren(new Option("Sélectionner un projet", ""));
+  const current = new Option("Projet actuel", currentProjectOption);
+  current.hidden = true;
+  select.replaceChildren(new Option("Nouveau projet", ""), current);
   for (const project of projects) {
     const date = new Date(project.date).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" });
     select.add(new Option(`${project.nom} — ${date}`, project.nom));
   }
-  select.value = projects.some(project => project.nom === selected) ? selected : "";
-  document.getElementById("open-project").disabled = !select.value;
-  document.getElementById("delete-project").disabled = !select.value;
+  select.value = selected === currentProjectOption || projects.some(project => project.nom === selected) ? selected : "";
+  document.getElementById("delete-project").disabled = !select.value || select.value === currentProjectOption;
 }
 
 try {
-  renderProjects(readProjects());
+  if (JSON.stringify(dossier) !== projectBaseline) selectedProject = currentProjectOption;
+  renderProjects(readProjects(), selectedProject);
 } catch (error) {
   projectsMessage(`Impossible de lire les sauvegardes (${error.message}). Elles sont conservées et ne seront pas modifiées.`, true);
 }
 
 document.getElementById("saved-projects").addEventListener("change", event => {
-  document.getElementById("open-project").disabled = !event.currentTarget.value;
-  document.getElementById("delete-project").disabled = !event.currentTarget.value;
+  const select = event.currentTarget;
+  const nom = select.value;
+  if (nom === currentProjectOption) return;
+  try {
+    let nouveauDossier;
+    if (nom) {
+      const project = readProjects().find(item => item.nom === nom);
+      if (!project) throw new Error("projet introuvable");
+      nouveauDossier = migrerDossier(JSON.parse(JSON.stringify(project.dossier)));
+    } else {
+      nouveauDossier = creerDossierVide();
+    }
+    if (JSON.stringify(dossier) !== projectBaseline &&
+      !window.confirm("Les modifications du projet actuel ne sont pas sauvegardées dans un projet nommé. Changer de projet et les remplacer ?")) {
+      select.value = selectedProject;
+      return;
+    }
+    replaceCurrentProject(nouveauDossier);
+    selectedProject = nom;
+    projectBaseline = JSON.stringify(dossier);
+    document.getElementById("project-name").value = nom;
+    document.getElementById("delete-project").disabled = !nom;
+    document.getElementById("reset-status").textContent = "";
+    projectsMessage(nom ? `Projet « ${nom} » chargé. Sauvegardez-le à nouveau pour conserver vos modifications.` :
+      "Nouveau projet créé avec les hypothèses indicatives.");
+  } catch (error) {
+    select.value = selectedProject;
+    projectsMessage(`Changement de projet impossible (${error.message}). Le projet actuel est conservé.`, true);
+  }
 });
 
 document.getElementById("save-project").addEventListener("click", () => {
@@ -345,27 +386,11 @@ document.getElementById("save-project").addEventListener("click", () => {
     const updated = enregistrerProjet(projects, nom, dossier, new Date().toISOString());
     localStorage.setItem(projectsKey, JSON.stringify(updated));
     renderProjects(updated, nom);
+    selectedProject = nom;
+    projectBaseline = JSON.stringify(dossier);
     projectsMessage(`Projet « ${nom} » sauvegardé sur cet appareil.`);
   } catch (error) {
     projectsMessage(`Sauvegarde impossible (${error.message}). Les sauvegardes existantes sont conservées.`, true);
-  }
-});
-
-document.getElementById("open-project").addEventListener("click", () => {
-  const nom = document.getElementById("saved-projects").value;
-  if (!nom) return;
-  try {
-    const projects = readProjects();
-    const project = projects.find(item => item.nom === nom);
-    if (!project) throw new Error("projet introuvable");
-    if (!window.confirm(`Ouvrir « ${nom} » et remplacer le projet actuel ? Sauvegardez d’abord le projet actuel si vous souhaitez le conserver.`)) return;
-    replaceCurrentProject(migrerDossier(JSON.parse(JSON.stringify(project.dossier))));
-    document.getElementById("project-name").value = nom;
-    document.getElementById("reset-status").textContent = "";
-    renderProjects(projects, nom);
-    projectsMessage(`Projet « ${nom} » ouvert. Pour conserver vos modifications, sauvegardez-le à nouveau.`);
-  } catch (error) {
-    projectsMessage(`Ouverture impossible (${error.message}). Le projet actuel est conservé.`, true);
   }
 });
 
@@ -378,7 +403,9 @@ document.getElementById("delete-project").addEventListener("click", () => {
     if (!window.confirm(`Supprimer la sauvegarde « ${nom} » ? Le projet actuellement affiché ne sera pas modifié.`)) return;
     const remaining = projects.filter(project => project.nom !== nom);
     localStorage.setItem(projectsKey, JSON.stringify(remaining));
-    renderProjects(remaining);
+    selectedProject = JSON.stringify(dossier) === JSON.stringify(creerDossier()) ? "" : currentProjectOption;
+    renderProjects(remaining, selectedProject);
+    projectBaseline = JSON.stringify(creerDossier());
     projectsMessage(`Sauvegarde « ${nom} » supprimée.`);
   } catch (error) {
     projectsMessage(`Suppression impossible (${error.message}). Les sauvegardes existantes sont conservées.`, true);

@@ -1,4 +1,4 @@
-const CACHE = "immoclair-v11";
+const CACHE = "immoclair-v13";
 const ASSETS = ["./", "./index.html", "./style.css", "./app.mjs", "./calculs.mjs", "./annonce.mjs",
   "./projets.mjs", "./manifest.webmanifest", "./icon.svg", "./icon-180.png", "./icon-192.png", "./icon-512.png"];
 

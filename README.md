@@ -2,6 +2,56 @@
 
 Application web installable pour comparer trois scénarios de location meublée ou de colocation en France. Aucun compte n'est nécessaire pour l'utiliser. Un projet actif et plusieurs sauvegardes nommées sont enregistrés localement, chacun avec ses trois scénarios.
 
+## Cadrage de la première version mobile
+
+Ce cadrage est une proposition à valider avant réalisation et lancement, pas une déclaration de compatibilité déjà vérifiée. La première version vise la **PWA existante**, accessible en HTTPS et ajoutable à l'écran d'accueil sur iOS et Android ; la publication dans les magasins d'applications n'est pas comprise. Les dates de réalisation et de lancement restent à estimer.
+
+### Public et parcours indispensables
+
+Le public cible est constitué de particuliers francophones qui étudient un investissement locatif en France, en location meublée ou en colocation, et souhaitent comparer leurs hypothèses depuis leur téléphone. L'outil fournit des estimations, pas un conseil financier, fiscal ou immobilier.
+
+Parcours à couvrir sur les deux plateformes :
+
+1. Ouvrir la PWA en ligne, l'ajouter à l'écran d'accueil et comprendre où les données sont conservées.
+2. Saisir un bien et les hypothèses, puis comparer les trois scénarios et leurs résultats. La saisie manuelle reste possible si la lecture d'annonce échoue ; vérifier les données détectées avant application.
+3. Consulter les détails, l'objectif de rendement et la simulation avancée à l'IS, en comprenant leurs limites.
+4. Retrouver le projet actif après fermeture, sauvegarder une copie nommée, la recharger ou la supprimer après confirmation.
+5. Après le premier chargement et le message « Mode hors ligne prêt », rouvrir l'application sans réseau, modifier une simulation et retrouver les données sur le même appareil.
+
+### Périmètre
+
+| Inclus dans la première version | Reporté ou exclu du lancement |
+| --- | --- |
+| PWA responsive, installation sur l'écran d'accueil, saisie et calculs hors ligne après chargement initial | Applications natives, publication App Store ou Google Play et fonctionnalités propres aux magasins |
+| Saisie manuelle, lecture d'annonce par URL au mieux et détection depuis un texte collé, avec vérification par l'utilisateur | Import garanti depuis tous les sites, contournement de leurs restrictions et récupération hors ligne par URL |
+| Trois scénarios, projections simples, objectif de rendement, message de négociation et simulation IS existants | Nouveaux régimes fiscaux, calcul LMNP, prévisions de marché ou conseil personnalisé |
+| Projet actif et sauvegardes nommées dans le stockage local, sans compte | Comptes, synchronisation entre appareils, sauvegarde cloud et import/export de projets |
+
+Le stockage peut être séparé entre navigateur et application installée et peut être effacé avec les données du navigateur ou la suppression de l'application. L'installation et le premier chargement nécessitent une connexion ; la lecture d'une URL d'annonce en nécessite toujours une.
+
+### Appareils et versions visés
+
+La matrice minimale de qualification proposée est la suivante ; les versions plus anciennes et les tablettes ne sont pas couvertes par cet engagement initial. Tester les deux modes navigateur et application ajoutée à l'écran d'accueil sur chaque plateforme, avec les versions effectivement relevées dans le compte rendu :
+
+| Plateforme | Minimum visé | Appareils à qualifier |
+| --- | --- | --- |
+| iOS | iOS 16.4, Safari ; ainsi que la dernière version stable d'iOS disponible à la qualification | Un iPhone SE de 2e génération ou équivalent à petit écran et un iPhone récent |
+| Android | Android 10, Chrome à jour ; ainsi que la dernière version stable d'Android disponible à la qualification | Un téléphone Android d'entrée ou milieu de gamme et un téléphone récent, dont au moins un écran de 360 px CSS de large |
+
+Les combinaisons exactes appareil / OS / navigateur, leur disponibilité et la faisabilité des minima sont à confirmer par la personne responsable des tests. Une version non testée n'est pas réputée compatible.
+
+### Critères de lancement et responsabilités
+
+Le lancement est autorisé lorsque les éléments ci-dessous sont vérifiés sur la matrice retenue et consignés avec les versions testées, les anomalies et les décisions. Toute anomalie bloquant un parcours indispensable ou risquant de perdre ou d'altérer silencieusement les données ou les résultats bloque le lancement jusqu'à correction et nouvelle vérification.
+
+- **Produit** : les parcours et le périmètre ci-dessus sont validés ; les limites des calculs, de l'import et du stockage local sont visibles et compréhensibles.
+- **Développement** : le site est servi en HTTPS ; les calculs existants passent les tests automatisés (`node --test tests/*.test.mjs`) et les valeurs affichées sont cohérentes avec les hypothèses saisies.
+- **Tests / recette** : sur chaque combinaison retenue, les cinq parcours indispensables réussissent, notamment installation, usage hors ligne après préparation, fermeture / réouverture et conservation des projets. Le retour en ligne et une mise à jour ne doivent pas effacer les données existantes. Vérifier également l'échec d'import URL et le repli manuel.
+- **Tests / recette** : sur les petits écrans retenus, champs, boutons, résultats et messages d'erreur restent lisibles et utilisables au tactile, sans contenu indispensable inaccessible par défilement horizontal. Vérifier aussi la navigation au clavier et les libellés avec un lecteur d'écran sur chaque plateforme.
+- **Exploitation** : l'hébergement HTTPS, la mise à jour de la PWA et un canal de signalement des problèmes sont prêts ; la procédure de retour à une version précédente préserve les données locales et a été vérifiée.
+
+Le responsable **produit** valide le périmètre et décide du lancement ; le responsable **développement** livre et corrige ; le responsable **tests / recette** documente les résultats et les anomalies ; le responsable **exploitation** prépare l'hébergement, le suivi et le retour arrière. Ces rôles peuvent être cumulés ; leurs titulaires restent à désigner avant la recette. Les éventuelles dérogations sont documentées et approuvées par le responsable produit avant lancement, sans déroger au traitement des anomalies bloquantes.
+
 ## Utilisation sur iPhone et iPad
 
 1. Une fois l'application publiée sur un site HTTPS, ouvrir son adresse dans **Safari**.
